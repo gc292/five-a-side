@@ -22,7 +22,7 @@ Scores use the existing floating-point database values. Exhaustive numerical com
 
 Run `./gradlew test` and `php sigma/tests/teams_test.php` (on Windows, use `./gradlew.bat test`).
 
-Each backend compares all three results with a separate, unpruned integer-arithmetic oracle across 60 seeded pools of 10–14 attendees. Coverage includes fractional scores, equal ratings, duplicates under A/B swapping, input-order invariance and preservation of attendees/substitutes. Existing tests also cover all 43,758 ten-player subsets of the default Java catalogue.
+Each backend compares all three results with a separate, unpruned integer-arithmetic oracle across 60 seeded pools of 10-14 attendees. Coverage includes fractional scores, equal ratings, duplicates under A/B swapping, input-order invariance and preservation of attendees/substitutes. Existing tests also cover all 43,758 ten-player subsets of the default Java catalogue.
 
 For 25 and 32 attendees, a powers-of-two fixture has analytically known top-three sum differences of 31, 47 and 47 scaled units. These cases cannot exit on a zero difference and check the former sampling boundary. Oversized selections must fail explicitly, while random mode remains usable.
 

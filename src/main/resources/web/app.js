@@ -244,7 +244,7 @@ $('previous').onclick = () => { if (historyPage > 0) { historyPage--; refreshHis
 $('next').onclick = () => { historyPage++; refreshHistory(); };
 $('copy').onclick = async () => {
   if (!division) return;
-  const text = `Futebol · Division #${division.id}\n\nTeam A (average ${averageRating(division.teamA).toFixed(1)})\n${sortedTeam(division.teamA).map(p => `${p.name} (${p.rating.toFixed(1)})`).join('\n')}\n\nTeam B (average ${averageRating(division.teamB).toFixed(1)})\n${sortedTeam(division.teamB).map(p => `${p.name} (${p.rating.toFixed(1)})`).join('\n')}${division.substitutes.length ? '\n\nSubstitutes: '+division.substitutes.join(', ') : ''}\n\nAverage difference: ${averageDifference(division).toFixed(1)}`;
+  const text = `Five-a-side · Division #${division.id}\n\nTeam A (average ${averageRating(division.teamA).toFixed(1)})\n${sortedTeam(division.teamA).map(p => `${p.name} (${p.rating.toFixed(1)})`).join('\n')}\n\nTeam B (average ${averageRating(division.teamB).toFixed(1)})\n${sortedTeam(division.teamB).map(p => `${p.name} (${p.rating.toFixed(1)})`).join('\n')}${division.substitutes.length ? '\n\nSubstitutes: '+division.substitutes.join(', ') : ''}\n\nAverage difference: ${averageDifference(division).toFixed(1)}`;
   try {
     if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
     else { const field = document.createElement('textarea'); field.value = text; document.body.appendChild(field); field.select(); const ok = document.execCommand('copy'); field.remove(); if (!ok) throw new Error('copy unavailable'); }
