@@ -1,6 +1,6 @@
 # Development and tests
 
-Use a JDK 17 or newer, Python 3 and PHP 8.2+ for all components. No Node build is needed for the frontend. Run commands below from the repository root.
+Use JDK 17, Python 3 and PHP 8.2+ for all components. No Node build is needed for the frontend. Run commands below from the repository root.
 
 ## Java
 

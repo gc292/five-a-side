@@ -1,4 +1,4 @@
-# Futebol website
+# Five-a-side website
 
 The responsive frontend lives in `src/main/resources/web/` (plain HTML, CSS and JavaScript, with no Node build step or third-party frontend assets). `WebMain` serves it and provides a small API over the existing `FootballStore`, `StatisticsService` and `TeamGenerator`. The bot remains usable alongside the website.
 
@@ -19,7 +19,7 @@ To run the website alone, add `--no-deps web` to the Compose command (if the bot
 
 ## Local Java development
 
-Use a JDK 17 or newer (tested with Java 21) and your existing database path. PowerShell:
+Use JDK 17 (the version used by CI) and your existing database path. PowerShell:
 
 ```powershell
 $env:FOOTBALL_DB_PATH='D:/path/to/your/existing/football.db'
@@ -52,7 +52,7 @@ In Players, use Remove beside a player's stats, then enter the password and conf
 - Tap player cards to mark attendees; search, sort, select all or clear.
 - Attendance is retained in this browser's local storage. It is a local planning list, separate from the bot's in-memory attendance session.
 - Add a player with a score from 0 to 100 (decimals allowed), or start built-in voting. Both require the management password. Friends open a shareable voting page with no sign-in; each browser has one editable vote. Averages update immediately in the shared database. Finish voting with the management password to save the final average/count and delete individual votes. See [voting.md](voting.md). Players with no votes are excluded from team generation.
-- Generate 5v5 teams with the smallest difference in average player ratings. For 10 players, all 126 distinct splits are considered. For 11–32 attendees, an exact search also chooses the best ten; extra players remain substitutes. Balanced generation rejects more than 32 attendees rather than returning an unproven random sample. Random shuffle remains separate. Balance depends on the voted ratings; this does not optimize positions, chemistry, or fair bench rotation.
+- Generate 5v5 teams with the smallest difference in average player ratings. For 10 players, all 126 distinct splits are considered. For 11-32 attendees, an exact search also chooses the best ten; extra players remain substitutes. Balanced generation rejects more than 32 attendees rather than returning an unproven random sample. Random shuffle remains separate. Balance depends on the voted ratings; this does not optimize positions, chemistry, or fair bench rotation.
 - **Make the teams** initially shows only the best split. All three ranked options are immediately available in the **Team option** dropdown; only the selected lineup is displayed. Further generations and random shuffles keep previous options available until reload. Each team is sorted by rating, highest first, and shows its average per player; copied teams use the same order and averages. The displayed difference compares those averages. Equal differences are equally balanced and A/B swaps count as one option. All three rankings are exact for up to 32 attendees, using the stored ratings without rounding them for the search. See [team-balance.md](team-balance.md) for the search guarantee and validation.
 - Each generation saves a division in the shared database. Use **Log this game** to enter a score for the generated teams. Saved unused lineups can also be selected later in **Games → Log a game**. Copy teams for sharing.
 - Browse catalogue statistics and paginated match history. Discord match edits/deletions and links to player records are read from the shared database; visible pages refresh every 15 seconds and on returning to the tab. Link metadata is retained in the database but isn't displayed by this frontend.
