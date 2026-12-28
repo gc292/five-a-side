@@ -47,6 +47,17 @@ assert.equal(new URL(url).hostname,'127.0.0.1');
       assert.equal(await page.textContent('#countdown'),'Next rating update in 10 games');
       assert.ok(await page.locator('.delta.gain').count()>0);
       assert.ok(await page.locator('.delta.loss').count()>0);
+      for(const direction of [-1,1]){
+        await page.click('[data-sort=winRate]');
+        const rows=await page.locator('#catalogue tr').evaluateAll(rows=>rows.map(row=>{
+          const games=Number(row.cells[3].textContent);
+          const wins=parseInt(row.cells[4].textContent,10);
+          return {games,rate:games?wins/games:null};
+        }));
+        assert.deepEqual(rows,[...rows].sort((a,b)=>
+          (b.games>=6)-(a.games>=6) || (a.rate==null)-(b.rate==null) ||
+          direction*(a.rate-b.rate) || b.games-a.games));
+      }
       await page.click('[data-sort=delta]');
       assert.equal(await page.locator('[aria-sort]').getAttribute('aria-sort'),'descending');
       await page.click('[data-sort=delta]');

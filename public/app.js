@@ -173,6 +173,11 @@ function renderCatalogue() {
   if($('standings-head').lastHead!==head){$('standings-head').innerHTML=head;$('standings-head').lastHead=head}
   const list=[...catalogue];
   list.sort((a,b)=>{
+    if(sortKey==='winRate'){
+      const group=Number(b.games>=6)-Number(a.games>=6);
+      if(group)return group;
+      if(a.winRate===b.winRate)return b.games-a.games;
+    }
     const x=a[sortKey],y=b[sortKey];
     if(x==null||y==null)return (x==null)-(y==null);
     return (ascending?1:-1)*(sortKey==='name'?x.localeCompare(y):x-y);
