@@ -219,3 +219,17 @@ CREATE TABLE IF NOT EXISTS rating_cycles (
     adjustments LONGTEXT NOT NULL,
     PRIMARY KEY(guild_id,version_id)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS player_profiles (
+    guild_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    player_id BIGINT NOT NULL,
+    shirt TINYINT UNSIGNED CHECK (shirt BETWEEN 1 AND 99),
+    portrait MEDIUMBLOB,
+    banner MEDIUMBLOB,
+    revision INT UNSIGNED NOT NULL DEFAULT 0,
+    password_hash VARCHAR(255),
+    invitation CHAR(64) CHARACTER SET ascii COLLATE ascii_bin,
+    expires_at BIGINT,
+    PRIMARY KEY (guild_id, player_id),
+    FOREIGN KEY (guild_id, player_id) REFERENCES players(guild_id, id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

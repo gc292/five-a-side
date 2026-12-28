@@ -53,11 +53,14 @@ function cookie(string $name,string $value,int $expiry,string $sameSite='Strict'
  setcookie($name,$value,['expires'=>$expiry,'path'=>$path,'secure'=>config()['secure_cookies']??true,'httponly'=>true,'samesite'=>$sameSite]);
 }
 function checkPassword(string $kind,string $given,string $expected): void {
+ verifyAttempt($kind,fn()=>hash_equals($expected,$given));
+}
+function verifyAttempt(string $kind,callable $valid): void {
  $key=hash('sha256',gid().'|'.$kind.'|'.($_SERVER['REMOTE_ADDR']??'cli'));$t=time();
  sql('DELETE FROM web_password_attempts WHERE expires_at<=?',[$t]);
  $r=row('SELECT attempts FROM web_password_attempts WHERE attempt_key=?',[$key]);
  if (($r['attempts']??0)>=5) fail('Too many attempts. Try again in a minute.',429);
- if (!hash_equals($expected,$given)) {
+ if (!$valid()) {
   sql('INSERT INTO web_password_attempts(attempt_key,attempts,expires_at) VALUES(?,1,?) ON DUPLICATE KEY UPDATE attempts=attempts+1',[$key,$t+60]);
   fail('Incorrect password.',403);
  }
@@ -69,17 +72,20 @@ function serve(): void {
  try {
   $c=config();$route=$_GET['route']??'';$method=$_SERVER['REQUEST_METHOD'];$post=$method==='POST';
   if (!in_array($method,['GET','POST'],true)) fail('Method not allowed.',405);
+  if (!$post && $route==='/api/profile/image') profileMedia(identifier($_GET['id']??null),(string)($_GET['field']??''));
   $body=[];
   if($post) {
    if(!str_starts_with(strtolower($_SERVER['CONTENT_TYPE']??''),'application/json')) fail('Use JSON.',415);
-   $raw=file_get_contents('php://input',false,null,0,16385);if(strlen($raw)>16384)fail('Request too large.',413);
+   $limit=$route==='/api/profile/save'?1500000:16384;
+   $raw=file_get_contents('php://input',false,null,0,$limit+1);if(strlen($raw)>$limit)fail('Request too large.',413);
    try { $body=json_decode($raw,true,32,JSON_THROW_ON_ERROR); }catch(JsonException){fail('Invalid JSON.');}
    if(!is_array($body)||array_is_list($body)&&$body!==[])fail('Expected a JSON object.');
    $origin=$_SERVER['HTTP_ORIGIN']??null;
    if($origin!==null) { $expected=(($c['secure_cookies']??true)?'https':'http').'://'.($_SERVER['HTTP_HOST']??'');if(!hash_equals($expected,$origin))fail('Invalid request origin.',403); }
   }
   if($post&&in_array($route,['/api/players','/api/players/vote','/api/players/remove','/api/players/rating','/api/rating-polls/close','/api/results/review','/api/results/confirm','/api/results/delete'],true)) checkPassword('admin',(string)($body['password']??''),$c['admin_password']);
-  $result=transaction(fn()=>seasonRequest($route,$method,$body));
+  $result=$post && in_array($route,['/api/profile/save','/api/profile/invite'],true)
+    ? profileWrite($route,$body) : transaction(fn()=>seasonRequest($route,$method,$body));
   echo json_encode($result,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
  } catch(ApiError $e){http_response_code($e->status);echo json_encode(['error'=>$e->getMessage()]);}
  catch(Throwable $e){error_log('Football: '.$e->getMessage());http_response_code(500);echo json_encode(['error'=>'The server could not complete this request. Check the private server error log.']);}
@@ -87,3 +93,4 @@ function serve(): void {
 require __DIR__.'/teams.php';
 require __DIR__.'/app.php';
 require __DIR__.'/ratings.php';
+require __DIR__.'/profiles.php';

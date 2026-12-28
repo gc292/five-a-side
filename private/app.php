@@ -197,8 +197,11 @@ function profileData(): array {
             if (!in_array($row['kind'],['legacy','voting'],true) && !in_array($row['version_id'],$active,true)) continue;
             $values=json_decode($row['adjustments'],true,512,JSON_THROW_ON_ERROR);
             if ($row['algorithm']) $values=array_map(fn($a)=>$a['after'],$values);
-            $versions[]=['kind'=>$row['kind'],'date'=>$row['effective_at'],'ratings'=>(object)$values];
+            $versions[]=['year'=>seasonYear($row['effective_at']),'kind'=>$row['kind'],'date'=>$row['effective_at'],'ratings'=>(object)$values];
         }
     }
-    return ['games'=>array_values($games),'versions'=>$versions,'names'=>(object)($names??[])];
+    $profiles=[];
+    foreach (rows('SELECT player_id,shirt,revision,portrait IS NOT NULL AS portrait,banner IS NOT NULL AS banner FROM player_profiles WHERE guild_id=? AND revision>0',[gid()]) as $p)
+        $profiles[$p['player_id']]=['shirt'=>$p['shirt'],'revision'=>(int)$p['revision'],'portrait'=>(bool)$p['portrait'],'banner'=>(bool)$p['banner']];
+    return ['profiles'=>(object)$profiles,'games'=>array_values($games),'versions'=>$versions,'names'=>(object)($names??[])];
 }

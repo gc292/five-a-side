@@ -16,7 +16,7 @@ With 12 players available for 10 places, there are **8,316 distinct matchups**. 
 ## How it works
 
 - **Matchday** updates the three lineups as attendance changes. Choose one and select **Log result** to save the players and their ratings.
-- **Players** shows the next rating update, sortable statistics and individual profiles. Compare rating histories, find frequent teammates and opponents, or [collect votes](docs/voting.md) for a new player.
+- **Players** shows the next rating update, sortable statistics and [individual profiles and partnerships](docs/profiles.md). Compare rating histories, find frequent teammates and opponents, or [collect votes](docs/voting.md) for a new player.
 - **Games** lets an organizer review and confirm a score for a saved lineup or enter a game manually. Open any result to see the teams and their ratings at kick-off.
 
 Statistics open in **All Time**. Season filters narrow the results while recent form always shows the last six appearances across seasons, newest first.

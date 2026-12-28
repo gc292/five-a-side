@@ -129,3 +129,24 @@ request(other,'/api/voting&id='+v['poll']['id'],status=404)
 request(admin,'/api/players/remove',{'id':v['player']['id'],'password':password})
 request(admin,'/api/players/rating',{'id':v['player']['id'],'rating':80,'password':password},404)
 print('PASS: manual rating edits, password protection, validation, vote replacement, player identity and historical statistics.')
+
+# Profile access is bound to the player. A failed save must not consume an invite.
+profile = '/api/profile/'
+account = {'id': ids[0], 'password': password}
+request(admin, profile+'invite', dict(account, password='wrong'), 403)
+token = request(admin, profile+'invite', account)['token']
+edit = dict(account, password=str(uuid.uuid4()), token=token, shirt=7, revision=0)
+request(other, profile+'save', dict(edit, id=ids[1]), 403)
+request(other, profile+'save', dict(edit, portrait='invalid'), 400)
+request(other, profile+'save', edit)
+request(other, profile+'save', dict(edit, revision=1), 403)
+del edit['token']
+request(other, profile+'save', edit, 409)
+edit['revision'] = 1
+request(other, profile+'save', dict(edit, password='wrong'), 403)
+request(other, profile+'save', dict(edit, id=ids[1]), 403)
+request(other, profile+'save', edit)
+request(admin, profile+'save', dict(account, admin=True, shirt=9, revision=2))
+public = request(other, '/api/players&insights=1')['profiles'][ids[0]]
+assert public == dict(shirt=9, revision=3, banner=False, portrait=False)
+print('PASS profile invites, ownership, stale edits, admin edits and public fields')

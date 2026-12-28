@@ -31,7 +31,18 @@ assert.equal(new URL(url).hostname,'127.0.0.1');
       assert.equal(await page.locator('#cycle-progress').getAttribute('value'),'0');
       await page.locator('#catalogue th a').first().click();
       await page.waitForSelector('[data-report]');
-      for (const selector of ['[data-report] small','.pair b']) {
+      await page.click('[data-rank="1"]');
+      assert.match(await page.innerText('.values'),/#/);
+      await page.click('[data-rank="0"]');
+      await page.click('#open-matrix');
+      await page.click('[data-side="1"]');
+      await page.locator('[data-duo]').first().click();
+      assert.ok(await page.locator('#pair-info button').isVisible());
+      await page.keyboard.press('Escape');
+      await page.click('#edit-profile');
+      assert.ok(await page.locator('#profile-password').isVisible());
+      await page.keyboard.press('Escape');
+      for (const selector of ['[data-report] small','.connections .pair b']) {
         const offsets=await page.locator(selector).evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().left));
         assert.equal(new Set(offsets).size,1);
       }

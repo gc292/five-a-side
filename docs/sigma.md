@@ -1,6 +1,6 @@
 # Hosting on Técnico Sigma
 
-Use PHP 8.2+ with PDO MySQL and MariaDB. These setup steps are for a new
+Use PHP 8.2+ with GD (JPEG) and PDO MySQL and MariaDB. These setup steps are for a new
 installation. For the existing site follow [the season runbook](seasons.md).
 
 ## 1. Activate the services
