@@ -13,6 +13,12 @@ def request(client,route,body=None,status=200):
     data=json.load(response)
     assert response.status==status,(route,response.status,data)
     return data
+for asset, signature in [('favicon.png', b'\x89PNG'), ('favicon-16.png', b'\x89PNG'),
+                         ('favicon-32.png', b'\x89PNG'), ('fonts/newsreader.woff2', b'wOF2'),
+                         ('fonts/ibm-plex-mono.woff2', b'wOF2'), ('fonts/ibm-plex-sans.woff2', b'wOF2')]:
+    with urllib.request.urlopen(base + asset) as response:
+        assert response.read(4) == signature, asset
+
 admin=browser();other=browser();voter1=browser();voter2=browser()
 request(admin,'/api/players')
 request(admin,'/api/login',{},404)
@@ -35,6 +41,18 @@ request(voter1,route,{'score':50},400)
 request(other,'/api/players')
 players=request(admin,'/api/players')['players'];ids=[p['id'] for p in players[:12]]
 request(admin,'/api/teams',{'playerIds':ids[:9]},400)
+before = request(admin, '/api/divisions')['divisions']
+options = request(admin, '/api/teams/preview', {'playerIds': ids})['options']
+assert len(options) == 3
+assert request(admin, '/api/divisions')['divisions'] == before
+choice = dict(playerIds=ids, index=1, teamA=options[1]['teamA'], teamB=options[1]['teamB'])
+first = choice['teamA'][0]
+stale = [dict(first, rating=first['rating'] + 1), *choice['teamA'][1:]]
+request(admin, '/api/teams/save', dict(choice, teamA=stale), 409)
+assert request(admin, '/api/divisions')['divisions'] == before
+selected = request(admin, '/api/teams/save', choice)
+assert selected['id'] in {d['id'] for d in request(other, '/api/divisions')['divisions']}
+
 t=request(admin,'/api/teams',{'playerIds':ids});assert len(t['teamA'])==len(t['teamB'])==5 and len(t['substitutes'])==2
 # Validation must leave both the match list and the saved lineup intact.
 invalid_game={'teamA':[p['id'] for p in t['teamA']],'teamB':[p['id'] for p in t['teamB']],

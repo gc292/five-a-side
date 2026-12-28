@@ -20,7 +20,7 @@ function makeTeams(array $players,bool $random): array {
 function rankedTeamOptions(array $players): array {
  $n=count($players);if($n<10)fail('Select at least 10 rated players.');
  usort($players,fn($a,$b)=>strcmp($a['name'],$b['name']));
- if($n>32)fail('Choose at most 32 attendees for guaranteed optimal teams. Narrow the selection or use random shuffle.');
+ if($n>32)fail('Select at most 32 players for balanced teams.');
  if(count(array_unique(array_column($players,'id')))!==$n)fail('Choose different players.');
  foreach($players as $p)if(!is_finite((float)$p['rating']))fail('Every player needs a finite rating.');
  // Sorted sums bound the remaining gaps; pruning never depends on overlapping players.

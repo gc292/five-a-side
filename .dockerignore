@@ -9,5 +9,9 @@ private/config.php
 !public/*.css
 !public/*.html
 !public/api.php
+!public/favicon*.png
+!public/fonts/
+!public/fonts/*.woff2
+!public/fonts/*-LICENSE.txt
 !tools/
 !tools/local-config.php

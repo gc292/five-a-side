@@ -1,29 +1,29 @@
-# Five-a-side
+# <img src="public/favicon.png" alt="" width="34" height="34"> Five-a-side
 
 [![Build](https://github.com/gc292/five-a-side/actions/workflows/build.yml/badge.svg)](https://github.com/gc292/five-a-side/actions/workflows/build.yml)
 ![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-515A91)
 ![MariaDB](https://img.shields.io/badge/MariaDB-InnoDB-176557)
 ![JavaScript](https://img.shields.io/badge/JavaScript-vanilla-F0D85C?labelColor=343941)
 
-A web app for organizing recurring five-a-side football games. Pick who's playing, compare three balanced lineups, and record the score. As the group plays, results feed back into the ratings used for the next team selection.
+**Pick balanced teams for a weekly football game and track how the group plays over time.**
 
-**[Open the live website ↗](https://web.tecnico.ulisboa.pt/ist1102715/futebol/)** · [Run locally](#run-locally) · [Team balancing](#team-balancing) · [Player ratings](#player-ratings)
+[**Open Five-a-side ↗**](https://web.tecnico.ulisboa.pt/ist1102715/futebol/) · [Local setup](#run-locally) · [Team search](#team-balancing) · [Rating model](#player-ratings)
+
+With 12 players available for 10 places, there are **8,316 distinct matchups**. Five-a-side finds the three closest by average rating. Each option shows both teams and who sits out, so the organizer can account for positions and rotate substitutes.
 
 [![Matchday screen with a fictional roster showing 12 selected players, their ratings and two substitute places](docs/images/matchday.png)](https://web.tecnico.ulisboa.pt/ist1102715/futebol/)
 
-## Matchday
+## How it works
 
-With 12 people available for 10 places, choosing who starts is part of balancing the teams. Five-a-side considers **8,316 distinct matchups** for that group. The organizer can compare the three closest splits and see who would sit out in each one.
+- **Matchday** updates the three lineups as attendance changes. Choose one and select **Log result** to save the players and their ratings.
+- **Players** shows the next rating update, sortable statistics and individual profiles. Compare rating histories, find frequent teammates and opponents, or [collect votes](docs/voting.md) for a new player.
+- **Games** lets an organizer review and confirm a score for a saved lineup or enter a game manually. Open any result to see the teams and their ratings at kick-off.
 
-| View | What you can do |
-| --- | --- |
-| **Matchday** | Select attendees and compare three automatic previews, including changes to the starting teams and bench. |
-| **Players** | Set an initial rating, collect [votes by link](docs/voting.md), and compare rating histories, recent form and shared results. All Time is the default view. |
-| **Games** | Log a saved lineup or enter teams manually. Review the score before confirming, then revisit the ratings each team played with. |
+Statistics open in **All Time**. Season filters narrow the results while recent form always shows the last six appearances across seasons, newest first.
 
 ## Architecture
 
-The browser stores attendance locally and sends player IDs to the PHP API. The server reads current ratings from MariaDB, so a stale browser tab cannot supply outdated scores to the solver. The same API serves the roster, voting links and match history.
+The [JavaScript client](public/app.js) stores attendance locally and sends player IDs to the PHP API. The server reads current ratings from MariaDB, so a stale browser tab cannot supply outdated ratings to the solver. The same API serves the roster, voting links and match history.
 
 ```mermaid
 flowchart TB
@@ -39,8 +39,8 @@ flowchart TB
     api <-->|"Season and progress"| season
     games <-->|"Players and snapshots"| db
     season <-->|"Results and versions"| db
-    classDef boundary fill:#18483d,color:#ffffff,stroke:#539680
-    classDef module fill:#edf6f1,color:#183d33,stroke:#609982
+    classDef boundary fill:#172b38,color:#ffffff,stroke:#73919b
+    classDef module fill:#faf7ef,color:#172b38,stroke:#a5361e
     class browser,db boundary
     class api,search,games,season module
 ```
@@ -119,7 +119,7 @@ Balanced generation supports **10–32 attendees**. The objective treats ratings
 
 ## Player ratings
 
-Every ten confirmed games across the group form one update cycle. Only results from that cycle count. For a player with $J$ appearances, $W$ wins, $D$ draws and $L$ losses, the public win rate is $W/J$. The rating calculation gives half credit for a draw and weights the result by participation.
+From the 2027 season onward, the group shares one counter. Every tenth confirmed game triggers a rating update. Only results from that cycle count. For a player with $J$ appearances, $W$ wins, $D$ draws and $L$ losses, the public win rate is $W/J$. The rating calculation gives half credit for a draw and weights the result by participation.
 
 $$
 p_i=\frac{W_i+0.5D_i}{J_i},\qquad
@@ -145,7 +145,7 @@ The next rating is $r_i'=r_i+\Delta_i$. If any rating would fall outside 0–100
 
 ## Seasons and historical integrity
 
-Past games answer a different question from the live roster. A player may be rated 75 today and have played at 71 last season. Each lineup stores individual ratings and team averages alongside stable player IDs, so later changes leave the original team sheet intact.
+Each lineup stores individual ratings and team averages alongside stable player IDs, so later changes leave the original team sheet intact.
 
 ```mermaid
 erDiagram
@@ -183,14 +183,17 @@ Open [localhost:8080](http://127.0.0.1:8080). Use the management password from `
 | [private/](private/) | PHP application, MariaDB schema, installer and migration CLI |
 | [tests/](tests/) | Algorithm, HTTP, persistence, browser and restore checks |
 | [tools/](tools/) | Local configuration and deployment packaging |
+| [design/leather/](design/leather/) | SVG artwork and the Chromium renderer for the three PNG favicon sizes |
 
 ## Verification
 
 The [team tests](tests/teams_test.php) compare all three ranked gaps with an independent exhaustive solver across 60 seeded pools. The [rating tests](tests/ratings_test.php) check participation, precision, bounds and zero-sum behavior. The Compose test runs against a disposable database and verifies that a saved match survives container recreation.
 
 ```sh
+php tests/cookie_test.php
 php tests/teams_test.php
 php tests/ratings_test.php
+python3 -m unittest discover -s tools
 bash tests/compose.sh
 ```
 
