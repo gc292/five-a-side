@@ -63,21 +63,24 @@ final class FootballStore {
                 if (resource==null) throw new IllegalStateException("Missing MariaDB schema.");
                 for (String sql:new String(resource.readAllBytes(),StandardCharsets.UTF_8).split(";")) if (!sql.isBlank()) statement.execute(sql);
             }
+            try (ResultSet active=statement.executeQuery("SELECT 1 FROM season_state LIMIT 1")) {
+                if (active.next()) throw new IllegalStateException("Use the Sigma PHP website for season-managed databases.");
+            }
             try (ResultSet version=statement.executeQuery("SELECT version FROM schema_metadata WHERE id=1")) {
                 if (!version.next() || version.getInt(1)!=1) throw new IllegalStateException("Unsupported MariaDB schema version.");
             }
         } catch (SQLException | IOException error) { throw new IllegalStateException("Cannot initialize MariaDB football database",error); }
     }
 
-    private static String timestamp(Instant instant) {
+    static String timestamp(Instant instant) {
         return new java.time.format.DateTimeFormatterBuilder().appendInstant(9).toFormatter().format(instant);
     }
 
     private Connection open() throws SQLException { return DriverManager.getConnection(url, connectionProperties); }
-    @FunctionalInterface private interface Work<T> { T run(Connection connection) throws SQLException; }
-    @FunctionalInterface private interface Mapper<T> { T map(ResultSet result) throws SQLException; }
+    @FunctionalInterface interface Work<T> { T run(Connection connection) throws SQLException; }
+    @FunctionalInterface interface Mapper<T> { T map(ResultSet result) throws SQLException; }
 
-    private synchronized <T> T transaction(Work<T> work) {
+    synchronized <T> T transaction(Work<T> work) {
         try (Connection connection = open()) {
             if (maria && one(connection,"SELECT GET_LOCK(CONCAT('football:',LEFT(SHA2(DATABASE(),256),48)),10)",r -> r.getInt(1))!=1)
                 throw new FootballException("The database is busy. Try again shortly.");
@@ -109,17 +112,17 @@ final class FootballStore {
         for (int i = 0; i < args.length; i++) statement.setObject(i + 1, args[i]);
         return statement;
     }
-    private static int execute(Connection c, String sql, Object... args) throws SQLException {
+    static int execute(Connection c, String sql, Object... args) throws SQLException {
         try (PreparedStatement statement = prepare(c, sql, args)) { return statement.executeUpdate(); }
     }
-    private static <T> List<T> query(Connection c, String sql, Mapper<T> mapper, Object... args) throws SQLException {
+    static <T> List<T> query(Connection c, String sql, Mapper<T> mapper, Object... args) throws SQLException {
         try (PreparedStatement statement = prepare(c, sql, args); ResultSet result = statement.executeQuery()) {
             List<T> values = new ArrayList<>();
             while (result.next()) values.add(mapper.map(result));
             return values;
         }
     }
-    private static <T> T one(Connection c, String sql, Mapper<T> mapper, Object... args) throws SQLException {
+    static <T> T one(Connection c, String sql, Mapper<T> mapper, Object... args) throws SQLException {
         List<T> values = query(c, sql, mapper, args);
         if (values.isEmpty()) throw new FootballException("Not found in this server.");
         return values.get(0);

@@ -1,21 +1,15 @@
 # Five-a-side website
 
-The responsive frontend lives in `src/main/resources/web/` (plain HTML, CSS and JavaScript, with no Node build step or third-party frontend assets). `WebMain` serves it and provides a small API over the existing `FootballStore`, `StatisticsService` and `TeamGenerator`. The bot remains usable alongside the website.
+The responsive frontend lives in `src/main/resources/web/` (plain HTML, CSS and JavaScript, with no Node build step or third-party frontend assets). `WebMain` serves it and provides a small API over the existing `FootballStore`, `StatisticsService` and `TeamGenerator`. Keep the Java installation independent of the [season-managed website](seasons.md).
 
 ## Home server with the existing Docker database
 
-1. Retain your existing `.env` and `DISCORD_TOKEN`. Add the variables from `.env.web.example`. Set `FOOTBALL_GUILD_ID` to your actual Discord **server ID**, not a channel/user ID. In Discord, enable Developer Mode, then copy the server ID.
-2. Start both services:
-
-   ```sh
-   docker compose -f compose.yaml -f compose.web.yaml up -d --build
-   ```
+1. Set the variables from `.env.web.example` in `.env`. Preserve the existing guild ID when reusing SQLite.
+2. Run `docker compose up -d --build web`.
 
 3. Visit `http://localhost:8080` on the server. To use phones on the home network, set `FOOTBALL_WEB_BIND` to the server's LAN IP and visit `http://<server-lan-ip>:8080`.
 
-Both services use the existing `futebol-bot-data` volume and `/data/football.db`. Keep that volume; do not use `docker compose down -v`. SQLite WAL handles concurrent access on this host. Do not put the database on a network filesystem. Use HTTPS when hosting publicly. Browsing, team generation and voting are public; player management and game logging/deletion require the management password. The frontend never receives the bot token or database path.
-
-To run the website alone, add `--no-deps web` to the Compose command (if the bot is already running separately, ensure it mounts this same volume).
+The website uses the existing `futebol-bot-data` volume and `/data/football.db`. Keep that volume; do not use `docker compose down -v`. SQLite WAL handles concurrent access on this host. Do not put the database on a network filesystem. Use HTTPS when hosting publicly. Browsing, team generation and voting are public; player management and game logging/deletion require the management password.
 
 ## Local Java development
 
@@ -69,10 +63,10 @@ Log games directly in **Games → Log a game**: choose a saved lineup or assign 
 
 ## Técnico Sigma
 
-For the university hosting deployment, use [sigma.md](sigma.md). It provides a PHP API for the shared frontend and MariaDB storage, with SQLite migration and Java bot synchronization. The local Java/SQLite instructions above remain available for testing on Windows.
+For the university hosting deployment, use [sigma.md](sigma.md). It provides a PHP API for the shared frontend and MariaDB storage, with SQLite import and season management. The local Java/SQLite instructions above remain available for testing on Windows.
 
 In Games, use Delete on a result, review the game and enter the management password. Deletion immediately recalculates statistics and keeps the saved teams available. If a game changed since the page loaded, refresh and review it again before deletion.
 
 ### Player ratings and match results
 
-Logging, correcting or deleting a game updates match statistics without changing player ratings. Ratings can be set manually or through the existing player voting flow. Upgrading leaves currently stored ratings intact.
+On the standalone Java website, logging, correcting or deleting a game updates match statistics without changing player ratings. Ratings can be set manually or through the existing player voting flow. Upgrading leaves currently stored ratings intact.

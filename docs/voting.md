@@ -26,7 +26,7 @@ No new credentials are required. Keep your existing database, guild ID and manag
 .\gradlew.bat runWeb
 ```
 
-The app still uses `FOOTBALL_GUILD_ID` to share data with the bot, but voting has no Discord dependency. Old `FOOTBALL_FORMS_*` and `FOOTBALL_DISCORD_CLIENT_*` / `FOOTBALL_DISCORD_REDIRECT_URI` variables are ignored and can be removed.
+The app still uses `FOOTBALL_GUILD_ID` to identify its data, but voting has no Discord dependency. Old `FOOTBALL_FORMS_*` and `FOOTBALL_DISCORD_CLIENT_*` / `FOOTBALL_DISCORD_REDIRECT_URI` variables are ignored and can be removed.
 
 A localhost link only works on your own computer. Friends need a reachable LAN address or hosted public website address. Open the website through that address before copying a voting link. Host the voting page, `/api/voting`, and static assets on the same origin as the Java service.
 

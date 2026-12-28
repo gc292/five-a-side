@@ -1,6 +1,6 @@
 # Hosting on Técnico Sigma
 
-This deployment uses PHP 8.2+ with PDO MySQL and the Técnico MariaDB service. It does not run a persistent Java server on Sigma. The Java bot can run elsewhere against the same MariaDB database. No Google Apps Script or Discord login is needed for voting.
+This deployment uses PHP 8.2+ with PDO MySQL and the Técnico MariaDB service. It does not run a persistent Java server on Sigma. Use PHP exclusively for a season-managed database. No Google Apps Script or Discord login is needed for voting.
 
 ## 1. Activate the services
 
@@ -88,33 +88,8 @@ Open `https://web.tecnico.ulisboa.pt/ist123456/futebol/` using the exact persona
 
 The website works in a subdirectory without URL rewriting. PHP API requests go to `api.php?route=/api/...`. Sessions are stored in MariaDB, so they persist across CGI requests and deployments. Voting remains one editable vote per browser, not a verified-person system.
 
-## 5. Keep the Discord bot synchronized (optional)
+## 5. Existing 2026 installation
 
-Run the updated Java bot on your PC or another host, not as a continuous background process on Sigma. In the same PowerShell window that starts it:
-
-```powershell
-$env:FOOTBALL_DB_URL = 'jdbc:mariadb://db.tecnico.ulisboa.pt:3306/ist123456'
-$env:FOOTBALL_DB_USER = 'ist123456'
-$env:FOOTBALL_DB_PASSWORD = 'YOUR_DATABASE_PASSWORD'
-.\gradlew.bat run
-```
-
-Keep the existing Discord token settings. `FOOTBALL_DB_PATH` is ignored when `FOOTBALL_DB_URL` is set. Both processes must use the same database and server ID. SQLite remains supported when the URL is unset. Use verified TLS connection settings supplied by IT if required; the connector supports `sslMode=verify-full` and `serverSslCert`.
-
-The migrated MariaDB database becomes the source of truth. Running the old bot against SQLite would create a separate, unsynchronized copy.
-
-## Updates and troubleshooting
-
-Rebuild and upload the two folders to update the application. `config.php` is never included in the build, so your credentials remain on the server. For schema version 1, running the installer again without `--import` retains existing records. Back up MariaDB before future schema migrations. Keep the public and private code from the same build.
-
-A 500 response contains no database credentials; detailed errors go to the hosting PHP error log. Check configuration, PHP extensions and AFS ACLs first. No SSH account, service activation or actual Sigma deployment is performed by this code package; those require your university account. The deployment was tested with PHP and MariaDB locally; verify the actual Sigma PHP version and privileges before uploading.
-
-
-
-### Updating an existing deployment
-
-Rebuild with `py tools/build_sigma.py sigma-deploy`, then upload `sigma-deploy/football-private` to your home directory and `sigma-deploy/web/futebol` to `~/web/` as above. Your private `config.php` is not overwritten. Reload the website with Ctrl+F5. There is no database migration for public browsing or game deletion. An old `web_key` entry may be removed from config.php; it is ignored. Keep `admin_password`, which now protects game logging and deletion as well as player management.
-
-The deployment builder versions JavaScript and CSS URLs using a hash of each file. Rebuild and upload the public folder together on every update so browsers fetch matching assets. The “Updated” time in the website indicates a player-data refresh, not a code deployment.
-
-Game results no longer change player ratings. Upload the updated private code to disable those changes. No database migration is required, and existing ratings are left intact. Update any Java website or Discord bot sharing the database as well.
+Follow [Season migration and rollback](seasons.md). Keep the original private
+export and the existing guild ID. The deployment builder excludes config.php
+and adds hashes to asset URLs. Upload both directories from the same build.

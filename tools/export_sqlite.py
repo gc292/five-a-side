@@ -11,6 +11,8 @@ if {'player_rating_baselines','player_rating_overrides'} <= existing:
     TABLES += ['player_rating_baselines','player_rating_overrides']
 if 'match_rating_scope' in existing:
     TABLES += ['match_rating_scope']
+if 'season_state' in existing:
+    TABLES += ['division_ratings','season_state','season_ratings','rating_cycles']
 result={'schemaVersion':1,'tables':{t:[dict(r) for r in snapshot.execute('SELECT * FROM '+t)] if t in existing else [] for t in TABLES}}
 # Refuse to overwrite an earlier export by mistake.
 with a.output.open('x',encoding='utf-8') as f: json.dump(result,f,ensure_ascii=False,allow_nan=False)

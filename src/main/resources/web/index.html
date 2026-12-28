@@ -6,6 +6,13 @@
 <main>
 <section class="intro"><div><h1 id="page-title">Make teams</h1><p id="page-subtitle" class="lead">Select who's playing.</p></div></section>
 <div class="status-line"><span id="connection" role="status"><span class="dot"></span> Loading…</span><button id="refresh" class="text-button">↻ Refresh</button></div>
+<div id="period" hidden>
+  <select id="season" aria-label="Season"></select>
+  <select id="generation" aria-label="2026 ratings" hidden>
+    <option value="">All matches</option><option value="1">Legacy ratings</option><option value="2">Updated ratings</option>
+  </select>
+  <span id="countdown" class="muted" role="status"></span>
+</div>
 <section id="view-matchday" class="view">
 <div class="match-layout"><section class="roster-panel"><div class="section-heading"><div><h2>Who's in?</h2></div><button class="button secondary" id="add-open">＋ Add player</button></div>
 <div class="roster-tools"><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search players…" aria-label="Search players"></label><select id="sort" aria-label="Sort players"><option value="rating">Rating: high to low</option><option value="name">Name: A to Z</option><option value="wins">Most wins</option></select></div>

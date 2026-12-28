@@ -143,3 +143,41 @@ CREATE TABLE IF NOT EXISTS match_rating_scope (
     historical_match_id BIGINT,
     FOREIGN KEY (guild_id) REFERENCES guild_settings(guild_id)
 );
+
+CREATE TABLE IF NOT EXISTS division_ratings (
+    division_id BIGINT NOT NULL,
+    player_id BIGINT NOT NULL,
+    rating DOUBLE,
+    team_average DOUBLE,
+    rating_version BIGINT,
+    PRIMARY KEY(division_id,player_id),
+    FOREIGN KEY(division_id,player_id) REFERENCES division_players(division_id,player_id)
+);
+CREATE TABLE IF NOT EXISTS season_state (
+    guild_id TEXT PRIMARY KEY REFERENCES guild_settings(guild_id),
+    active_year INTEGER NOT NULL,
+    history LONGTEXT NOT NULL,
+    current_version BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS season_ratings (
+    guild_id TEXT NOT NULL,
+    player_id BIGINT NOT NULL,
+    season INTEGER NOT NULL,
+    start_rating DOUBLE,
+    end_rating DOUBLE NOT NULL,
+    PRIMARY KEY(guild_id,player_id,season),
+    FOREIGN KEY(guild_id,player_id) REFERENCES players(guild_id,id)
+);
+CREATE TABLE IF NOT EXISTS rating_cycles (
+    guild_id TEXT NOT NULL REFERENCES guild_settings(guild_id),
+    season INTEGER NOT NULL,
+    version_id BIGINT NOT NULL,
+    previous_id BIGINT,
+    created_at VARCHAR(40) NOT NULL,
+    kind VARCHAR(16) NOT NULL,
+    effective_at VARCHAR(40) NOT NULL,
+    algorithm INTEGER NOT NULL,
+    match_ids TEXT NOT NULL,
+    adjustments LONGTEXT NOT NULL,
+    PRIMARY KEY(guild_id,version_id)
+);

@@ -12,7 +12,9 @@ try {
   $data=json_decode(file_get_contents($argv[2]),true,512,JSON_THROW_ON_ERROR);
   $withRatings=array_merge($tables,['player_rating_baselines','player_rating_overrides']);
   $withScope=array_merge($withRatings,['match_rating_scope']);
-  if(array_keys($data['tables']??[])===$withScope)$tables=$withScope;
+  $seasons=array_merge($withScope,["division_ratings","season_state","season_ratings","rating_cycles"]);
+  if(array_keys($data["tables"]??[])===$seasons)$tables=$seasons;
+  elseif(array_keys($data["tables"]??[])===$withScope)$tables=$withScope;
   elseif(array_keys($data['tables']??[])===$withRatings)$tables=$withRatings;
   if(($data['schemaVersion']??null)!==1||array_keys($data['tables']??[])!==$tables)throw new RuntimeException('Unsupported SQLite export.');
   transaction(function()use($tables,$data){

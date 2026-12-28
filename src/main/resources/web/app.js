@@ -24,9 +24,9 @@ async function api(path, body) {
   if (!response.ok) { const error = new Error(data.error || 'The server could not complete the request.'); error.status = response.status; throw error; }
   return data;
 }
-function filtered(search, sort, qualified = false) {
+function filtered(search, sort, qualified = false, source = players) {
   const query = search.trim().toLocaleLowerCase();
-  return players.filter(p => p.name.toLocaleLowerCase().includes(query) && (!qualified || p.games >= minimumGames)).sort((a,b) => sort === 'name' ? a.name.localeCompare(b.name) : (b[sort] ?? -1) - (a[sort] ?? -1) || a.name.localeCompare(b.name));
+  return source.filter(p => p.name.toLocaleLowerCase().includes(query) && (!qualified || p.games >= minimumGames)).sort((a,b) => sort === 'name' ? a.name.localeCompare(b.name) : (b[sort] ?? -1) - (a[sort] ?? -1) || a.name.localeCompare(b.name));
 }
 function renderRoster() {
   const focusedPlayer = document.activeElement?.dataset?.player;
@@ -95,40 +95,95 @@ async function generate(random = false) {
   } catch(e) { toast(e.message); }
   finally { busy = false; renderSelection(); $('remake').disabled = false; if (division) renderTeams(); }
 }
+let catalogue = [], currentSeason, remaining;
+function periodQuery() {
+  const year = $('season').value;
+  return year ? 'season='+year+(year==='2026' && $('generation').value ? '&generation='+$('generation').value : '') : '';
+}
+function activePeriod() {
+  return !currentSeason || (currentSeason === $('season').value && !$('generation').value);
+}
+function showPeriod() {
+  $('period').hidden = !currentSeason || view==='matchday';
+  $('generation').hidden = $('season').value!=='2026';
+  $('catalogue-add').hidden = !activePeriod();
+  $('countdown').textContent = view==='players' && activePeriod() && remaining != null
+    ? 'Next rating update in '+remaining+(remaining===1?' game':' games')
+    : view==='players' && $('season').value==='2026' && $('generation').value!=='1'
+      ? 'Rating changes include voting.' : '';
+}
+function ratingText(n) { return n == null ? '—' : n.toFixed(1); }
+function ratingCell(p) {
+  if (p.ratingReady === false && activePeriod()) return 'Awaiting votes';
+  const n = ratingText(p.rating);
+  if (!p.details || p.delta == null) return n;
+  const delta = Number(p.delta.toFixed(1));
+  return n+' <small class="delta '+(delta>0?'gain':delta<0?'loss':'')+'">'+(delta>0?'+':'')+delta.toFixed(1)+'</small>';
+}
+function playerDetails(p) {
+  if (!p.details) return escapeHtml(p.name);
+  const d=p.details;
+  return `<details data-id="${p.id}"><summary>${escapeHtml(p.name)}</summary>
+    Legacy ${ratingText(d.legacy)}<br>Voted ${ratingText(d.voted)}<br>
+    ${d.previousEnd==null?'':'Previous season end '+ratingText(d.previousEnd)+'<br>'}
+    ${$('season').value==='all'?'First known':'Season start'} ${ratingText(d.start)}<br>
+    ${$('season').value==='all'||$('season').value===currentSeason?'Current':'Season end'} ${ratingText(d.end)}</details>`;
+}
+function historyTeam(m, side) {
+  const values=m.ratings?.[side];
+  return m['team'+side].map((name,i)=>escapeHtml(name)+(values?' <small>'+ratingText(values[i])+'</small>':'')).join(' · ');
+}
+function teamLabel(m, side) {
+  return 'TEAM '+side+(m.ratings?' · '+ratingText(m.ratings['avg'+side]):'');
+}
 function renderCatalogue() {
+  const opened = new Set([...$('catalogue').querySelectorAll('details[open]')].map(d=>d.dataset.id));
   const sort = $('catalogue-sort').value;
-  const list = filtered($('catalogue-search').value, sort, sort === 'winRate');
+  const list = filtered($('catalogue-search').value, sort, sort === 'winRate', catalogue);
   $('qualification').textContent = `Win rate = wins ÷ games played. Win-rate rankings require ${minimumGames} games. Team goals contribute to each player's goal difference.`;
-  $('catalogue').innerHTML = list.map(p => `<tr><td>${escapeHtml(p.name)}</td><td class="rating">${p.ratingReady === false ? 'Awaiting votes' : p.rating.toFixed(1)}</td><td>${p.games}</td><td>${p.wins} / ${p.draws} / ${p.losses}</td><td>${p.winRate == null ? '—' : p.winRate.toFixed(1)+'%'}</td><td>${p.goalDifference > 0 ? '+' : ''}${p.goalDifference}</td><td>${p.points}</td><td><button type="button" class="text-button" data-edit-rating="${p.id}" aria-label="Edit rating for ${escapeHtml(p.name)}" ${!adminConfigured ? 'disabled' : ''}>Edit rating</button> <button type="button" class="text-button remove-player" data-delete-player="${p.id}" aria-label="Remove ${escapeHtml(p.name)}" ${!adminConfigured ? 'disabled' : ''}>Remove</button></td></tr>`).join('');
+  $('catalogue').innerHTML = list.map(p => `<tr><td>${playerDetails(p)}</td><td class="rating">${ratingCell(p)}</td><td>${p.games}</td><td>${p.wins} / ${p.draws} / ${p.losses}</td><td>${p.winRate == null ? '—' : p.winRate.toFixed(1)+'%'}</td><td>${p.goalDifference > 0 ? '+' : ''}${p.goalDifference}</td><td>${p.points}</td><td><button type="button" class="text-button" data-edit-rating="${p.id}" aria-label="Edit rating for ${escapeHtml(p.name)}" ${!adminConfigured ? 'disabled' : ''}>Edit rating</button> <button type="button" class="text-button remove-player" data-delete-player="${p.id}" aria-label="Remove ${escapeHtml(p.name)}" ${!adminConfigured ? 'disabled' : ''}>Remove</button></td></tr>`).join('');
+  $('catalogue').querySelectorAll('details').forEach(d => d.open=opened.has(d.dataset.id));
+  $('catalogue').querySelectorAll('button').forEach(b => b.hidden=!activePeriod());
   $('player-admin-note').hidden = adminConfigured;
   $('catalogue-empty').hidden = list.length > 0;
 }
 async function refreshHistory() {
-  const requestedPage = historyPage;
+  const requestedPage = historyPage, period = periodQuery();
   try {
-    const data = await api(`/api/history?page=${requestedPage}`);
-    if (requestedPage !== historyPage) return;
+    const data = await api(`/api/history?page=${requestedPage}&${period}`);
+    if (requestedPage !== historyPage || period !== periodQuery()) return;
     if (!data.matches.length && historyPage > 0) { historyPage--; return await refreshHistory(); }
     historyMatches = data.matches;
-    $('history-list').innerHTML = data.matches.length ? data.matches.map(m => `<article class="history-card"><div class="history-top"><span>MATCH #${m.id}</span><time datetime="${escapeHtml(m.playedAt)}">${escapeHtml(new Date(m.playedAt).toLocaleString(undefined,{dateStyle:'medium', timeStyle:'short'}))}</time><button type="button" class="text-button" data-delete-game="${m.id}" ${!adminConfigured ? 'disabled' : ''} aria-label="Delete game #${m.id}">Delete</button></div><div class="history-score"><span>TEAM A</span><strong>${m.goalsA} – ${m.goalsB}</strong><span>TEAM B</span></div><div class="history-teams"><div>${m.teamA.map(escapeHtml).join(' · ')}</div><div>${m.teamB.map(escapeHtml).join(' · ')}</div></div></article>`).join('') : '<p class="empty">No games logged yet. Use Log a game to enter the teams and score.</p>';
+    $('history-list').innerHTML = data.matches.length ? data.matches.map(m => `<article class="history-card"><div class="history-top"><span>MATCH #${m.id}</span><time datetime="${escapeHtml(m.playedAt)}">${escapeHtml(new Date(m.playedAt).toLocaleString(undefined,{dateStyle:'medium', timeStyle:'short'}))}</time><button type="button" class="text-button" data-delete-game="${m.id}" ${!adminConfigured ? 'disabled' : ''} aria-label="Delete game #${m.id}">Delete</button></div><div class="history-score"><span>${teamLabel(m,'A')}</span><strong>${m.goalsA} – ${m.goalsB}</strong><span>${teamLabel(m,'B')}</span></div><div class="history-teams"><div>${historyTeam(m,'A')}</div><div>${historyTeam(m,'B')}</div></div></article>`).join('') : '<p class="empty">No games logged yet. Use Log a game to enter the teams and score.</p>';
     $('history-page').textContent = `Page ${historyPage+1}`; $('previous').disabled = historyPage === 0; $('next').disabled = !data.hasMore;
   } catch(e) { connection('Could not load match history. Use Refresh to retry.', true); toast(e.message); }
 }
 async function refresh(manual = false) {
   if (loading) return;
+  $('season').disabled = $('generation').disabled = true;
   loading = true; $('refresh').disabled = true;
   try {
     const data = await api('/api/players'); players = data.players; minimumGames = data.minimumGames; teamSize = data.teamSize; votingConfigured = data.votingConfigured; adminConfigured = data.adminConfigured;
+    if (data.seasons) {
+      const selectedYear = $('season').value;
+      const followCurrent = !selectedYear || selectedYear===currentSeason;
+      currentSeason = String(data.currentSeason);
+      remaining = data.remaining;
+      $('season').replaceChildren(...data.seasons.map(y=>new Option(y,y)),new Option('All Time','all'));
+      $('season').value = followCurrent ? currentSeason : selectedYear;
+    }
+    catalogue = activePeriod() ? players : (await api('/api/players?'+periodQuery())).players;
+    showPeriod();
     const available = new Set(players.filter(p => p.ratingReady !== false).map(p => p.id)); selected = new Set([...selected].filter(id => available.has(id))); remember();
     renderRoster(); renderCatalogue(); renderPolls();
     connection(`Updated · ${new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} · refreshes every 15s`);
     if (view === 'history') await refreshHistory();
     if (manual) toast('Updated.');
   } catch(e) { connection('Connection interrupted · your selection is kept. Refresh to retry.', true); if (manual) toast(e.message); }
-  finally { loading = false; $('refresh').disabled = false; renderSelection(); }
+  finally { $('season').disabled = $('generation').disabled = false; loading = false; $('refresh').disabled = false; renderSelection(); }
 }
 function setView(next) {
-  view = next;
+  view = next; showPeriod();
   document.querySelectorAll('.view').forEach(el => el.hidden = el.id !== `view-${view}`);
   document.querySelectorAll('[data-view]').forEach(el => { el.classList.toggle('active', el.dataset.view === view); if (el.dataset.view === view) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); });
   const content = {matchday:['Make teams', "Select who's playing."], players:['Players', 'Ratings and stats from the games you log.'], history:['Games', 'Log the teams and final scores from your games.']}[view];
@@ -167,6 +222,8 @@ $('team-option-select').onchange = () => {
   if (option) useOption(option);
 };
 $('generate').onclick = () => generate(); $('remake').onclick = () => generate(true);
+$('season').onchange = () => { $('generation').value=''; historyPage=0; refresh(); };
+$('generation').onchange = () => { historyPage=0; refresh(); };
 $('refresh').onclick = () => refresh(true);
 document.querySelectorAll('[data-view]').forEach(el => el.onclick = () => setView(el.dataset.view));
 $('add-open').onclick = openAdd; $('catalogue-add').onclick = openAdd; $('add-close').onclick = () => $('add-dialog').close();

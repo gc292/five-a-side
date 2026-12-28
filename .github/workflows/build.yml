@@ -72,6 +72,7 @@ jobs:
         run: |
           find sigma -name '*.php' -print0 | xargs -0 -n1 php -l
           php sigma/tests/cookie_test.php
+          php sigma/tests/ratings_test.php
           php sigma/tests/teams_test.php
       - name: Build and exercise the Sigma deployment
         run: |

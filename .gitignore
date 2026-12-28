@@ -58,3 +58,6 @@ football-export*.json
 .idea/
 __pycache__/
 *.pyc
+football-backup-*/
+production.sql
+*.sql.gz

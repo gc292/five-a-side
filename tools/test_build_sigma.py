@@ -13,14 +13,13 @@ class SigmaBuildTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             fixture = Path(tmp)/'source'
             paths = ['tools/build_sigma.py','src/main/resources/schema-mariadb.sql',
-                     'sigma/public/api.php','docs/sigma.md']
+                     'sigma/public/api.php','docs/sigma.md','docs/seasons.md','sigma/private/ratings.php','sigma/private/migrate.php']
             paths += ['src/main/resources/web/'+name for name in
                       ['index.html','vote.html','app.js','vote.js','style.css']]
             for rel in paths:
                 dest = fixture/rel
                 dest.parent.mkdir(parents=True,exist_ok=True)
                 shutil.copy2(root/rel,dest)
-            (fixture/'sigma/private').mkdir(parents=True)
             dest = Path(tmp)/'deploy'
             def build():
                 subprocess.run([sys.executable,str(fixture/'tools/build_sigma.py'),str(dest)],
@@ -28,6 +27,8 @@ class SigmaBuildTest(unittest.TestCase):
                 return [(dest/'web/futebol'/name).read_text(encoding='utf-8')
                         for name in ['index.html','vote.html']]
             pages = build()
+            for name in ['ratings.php', 'migrate.php']:
+                self.assertTrue((dest/'football-private'/name).is_file())
             for name,page in zip(['app.js','vote.js'],pages):
                 content = (fixture/'src/main/resources/web'/name).read_bytes()
                 version = hashlib.sha256(content).hexdigest()[:16]
