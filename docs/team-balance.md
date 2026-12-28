@@ -8,7 +8,7 @@ For ten attendees there are 126 distinct splits after treating a swap of A and B
 
 For a fixed first subset, later sorted subsets have nondecreasing differences. Once the difference reaches the current third-best difference, none of the later pairs can improve the top three. This is a valid bound regardless of which players overlap. Every valid pair is either checked or ruled out by that bound. Equally balanced splits may occupy more than one option; swapping the two sides is never a new option.
 
-Both the Java and PHP backends now use exact search for up to 32 attendees. The former random-sampling fallback above 24 attendees has been removed. More than 32 attendees returns a clear error asking for a smaller selection; the explicitly random shuffle remains available. This bound keeps the search suitable for shared hosting. Java uses 64-bit membership masks, including tests that require player index 31 in the optimal result.
+PHP uses exact search for up to 32 attendees. The former random-sampling fallback above 24 attendees has been removed. More than 32 attendees returns a clear error asking for a smaller selection; the explicitly random shuffle remains available. This bound keeps the search suitable for shared hosting.
 
 Scores use the existing floating-point database values. Exhaustive numerical comparisons use a tolerance of 1e-9 average-rating points; analytical binary-fraction cases use 1e-14. This is numerical optimization of the stored scores, not a prediction that the teams will perform equally on the pitch. With more than ten attendees the objective may choose a different bench for each option; it does not optimize fair bench rotation, positions or chemistry.
 
@@ -20,10 +20,10 @@ Scores use the existing floating-point database values. Exhaustive numerical com
 
 ## Reproducible checks
 
-Run `./gradlew test` and `php sigma/tests/teams_test.php` (on Windows, use `./gradlew.bat test`).
+Run `php tests/teams_test.php`.
 
-Each backend compares all three results with a separate, unpruned integer-arithmetic oracle across 60 seeded pools of 10-14 attendees. Coverage includes fractional scores, equal ratings, duplicates under A/B swapping, input-order invariance and preservation of attendees/substitutes. Existing tests also cover all 43,758 ten-player subsets of the default Java catalogue.
+The test suite compares all three results with a separate, unpruned integer-arithmetic oracle across 60 seeded pools of 10-14 attendees. Coverage includes fractional scores, equal ratings, duplicates under A/B swapping, input-order invariance and preservation of attendees/substitutes.
 
 For 25 and 32 attendees, a powers-of-two fixture has analytically known top-three sum differences of 31, 47 and 47 scaled units. These cases cannot exit on a zero difference and check the former sampling boundary. Oversized selections must fail explicitly, while random mode remains usable.
 
-Local PHP 8.2 validation with a 128 MB limit took approximately 0.13 seconds for the 25-player analytical fixture and 0.55 seconds for 32 players, with 66 MB peak memory. These are measurements from the development machine, not latency guarantees for Sigma. Both backends must continue passing these checks when the algorithm changes.
+Local PHP 8.2 validation with a 128 MB limit took approximately 0.13 seconds for the 25-player analytical fixture and 0.55 seconds for 32 players, with 66 MB peak memory. These are measurements from the development machine, not latency guarantees for Sigma.

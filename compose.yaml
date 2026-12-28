@@ -1,20 +1,32 @@
 services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: football
+      MARIADB_USER: football
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - database:/var/lib/mysql
   web:
     build: .
-    image: futebol-bot:latest
-    container_name: futebol-web
-    restart: unless-stopped
-    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
-      FOOTBALL_DB_PATH: /data/football.db
-      FOOTBALL_WEB_HOST: 0.0.0.0
-      FOOTBALL_WEB_PORT: 8080
-    entrypoint: ["java", "-cp", "/app/lib/*", "com.caria.futebol.WebMain"]
+      DB_PASSWORD: ${DB_PASSWORD}
+      FOOTBALL_ADMIN_PASSWORD: ${FOOTBALL_ADMIN_PASSWORD:?Set FOOTBALL_ADMIN_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(file_get_contents('http://127.0.0.1:8080/') === false ? 1 : 0);"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
     ports:
-      - "${FOOTBALL_WEB_BIND:-127.0.0.1}:8080:8080"
-    volumes:
-      - football-data:/data
-
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
 volumes:
-  football-data:
-    name: futebol-bot-data
+  database:

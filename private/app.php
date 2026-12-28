@@ -15,7 +15,7 @@ function division(string $id): array {
  return ['id'=>(string)$r['id'],'createdAt'=>$r['created_at'],'teamA'=>members($id,'A'),'teamB'=>members($id,'B')];
 }
 function pollShape(array $r): array {
- return ['id'=>$r['id'],'playerId'=>(string)$r['player_id'],'name'=>$r['name'],'url'=>(bool)$r['native']?'vote.html?id='.$r['id']:$r['form_url'],'status'=>$r['status'],'count'=>(int)$r['vote_count'],'average'=>$r['average']===null?null:(float)$r['average'],'updatedAt'=>$r['updated_at'],'native'=>(bool)$r['native'],'cleanupPending'=>false];
+ return ['id'=>$r['id'],'playerId'=>(string)$r['player_id'],'name'=>$r['name'],'url'=>(bool)$r['native']?'vote.html?id='.$r['id']:$r['form_url'],'status'=>$r['status'],'count'=>(int)$r['vote_count'],'average'=>$r['average']===null?null:(float)$r['average'],'updatedAt'=>$r['updated_at'],'native'=>(bool)$r['native']];
 }
 function polls(): array {
  return array_map('pollShape',rows('SELECT r.*,p.name,n.poll_id IS NOT NULL AS native FROM rating_polls r JOIN players p ON p.id=r.player_id AND p.guild_id=r.guild_id LEFT JOIN native_polls n ON n.poll_id=r.id LEFT JOIN removed_players x ON x.guild_id=r.guild_id AND x.player_id=r.player_id WHERE r.guild_id=? AND x.player_id IS NULL ORDER BY r.updated_at DESC',[gid()]));
@@ -106,7 +106,7 @@ function confirm(array $b): array {
 function dispatch(string $route,string $method,array $b): array {
  if($route==='/api/voting')return vote($method,$b);
  switch($method.' '.$route){
- case 'GET /api/players':$s=row('SELECT * FROM guild_settings WHERE guild_id=?',[gid()]);if(!$s)fail('Run the private database installer first.',503);return period()[2]+['players'=>allPlayerStats(true),'minimumGames'=>(int)$s['minimum_win_rate_games'],'teamSize'=>(int)$s['manual_team_size'],'formsConfigured'=>false,'formsSyncFailed'=>false,'votingConfigured'=>true,'adminConfigured'=>true];
+ case 'GET /api/players':$s=row('SELECT * FROM guild_settings WHERE guild_id=?',[gid()]);if(!$s)fail('Run the private database installer first.',503);return period()[2]+['players'=>allPlayerStats(true),'minimumGames'=>(int)$s['minimum_win_rate_games'],'teamSize'=>(int)$s['manual_team_size'],'votingConfigured'=>true,'adminConfigured'=>true];
  case 'POST /api/players':http_response_code(201);return addPlayer($b,false);
  case 'POST /api/players/vote':http_response_code(201);return addPlayer($b,true);
  case 'POST /api/players/rating':

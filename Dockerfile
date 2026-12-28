@@ -1,11 +1,8 @@
-FROM gradle:8.7-jdk17 AS build
+FROM php:8.2-cli
+RUN docker-php-ext-install pdo_mysql
 WORKDIR /app
-
-COPY . .
-RUN ./gradlew installDist -x test --no-daemon
-
-FROM eclipse-temurin:17-jre
-WORKDIR /app
-
-COPY --from=build /app/build/install/futebol-bot/ /app/
-CMD ["/app/bin/futebol-bot"]
+COPY private private/
+COPY public public/
+COPY tools/local-config.php tools/
+ENV FOOTBALL_CONFIG=/app/tools/local-config.php FOOTBALL_PRIVATE_DIR=/app/private
+CMD ["sh", "-ec", "php private/install.php && exec php -S 0.0.0.0:8080 -t public"]

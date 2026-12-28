@@ -12,9 +12,9 @@ class SigmaBuildTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory() as tmp:
             fixture = Path(tmp)/'source'
-            paths = ['tools/build_sigma.py','src/main/resources/schema-mariadb.sql',
-                     'sigma/public/api.php','docs/sigma.md','docs/seasons.md','sigma/private/ratings.php','sigma/private/migrate.php']
-            paths += ['src/main/resources/web/'+name for name in
+            paths = ['tools/build_sigma.py','private/schema.sql',
+                     'public/api.php','docs/sigma.md','docs/seasons.md','private/ratings.php','private/migrate.php']
+            paths += ['public/'+name for name in
                       ['index.html','vote.html','app.js','vote.js','style.css']]
             for rel in paths:
                 dest = fixture/rel
@@ -30,14 +30,14 @@ class SigmaBuildTest(unittest.TestCase):
             for name in ['ratings.php', 'migrate.php']:
                 self.assertTrue((dest/'football-private'/name).is_file())
             for name,page in zip(['app.js','vote.js'],pages):
-                content = (fixture/'src/main/resources/web'/name).read_bytes()
+                content = (fixture/'public'/name).read_bytes()
                 version = hashlib.sha256(content).hexdigest()[:16]
                 self.assertIn('src="'+name+'?v='+version+'"',page)
                 self.assertIn('href="style.css?v=',page)
                 self.assertNotIn('src="/',page)
                 self.assertNotIn('href="/style.css',page)
             self.assertEqual(pages,build())
-            js = fixture/'src/main/resources/web/app.js'
+            js = fixture/'public/app.js'
             js.write_bytes(js.read_bytes()+b'\n// Changed deployment\n')
             new_pages = build()
             self.assertNotEqual(pages[0],new_pages[0])

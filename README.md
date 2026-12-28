@@ -2,109 +2,37 @@
 
 [![Build](https://github.com/gc292/five-a-side/actions/workflows/build.yml/badge.svg)](https://github.com/gc292/five-a-side/actions/workflows/build.yml)
 
-A small app for organizing football games with friends: pick who's playing,
-split balanced 5v5 teams, collect player ratings and keep match results in one
-place. The [Sigma website](docs/seasons.md) uses PHP and MariaDB for seasons,
-historical ratings and automatic updates. The independent Java website remains
-available for local use. The Discord bot has been retired.
+Pick the attendees, generate three balanced 5v5 lineups, share a voting link
+or log a result. The PHP website uses MariaDB for players, teams, games and
+rating history. The frontend is plain HTML, CSS and JavaScript.
 
-![Attendance selection in the local Java website](docs/images/attendance.png)
+![Attendance selection](docs/images/attendance.png)
 
-[View generated teams](docs/images/teams.png). Captured locally with the default
-player catalogue and an isolated database.
+## Run locally
 
-## Teams, ratings and results
+Install Docker Compose and create a private `.env` in the project root.
+Choose separate values for `DB_PASSWORD` and `FOOTBALL_ADMIN_PASSWORD`
+(at least eight characters). For example, on a fresh checkout run
 
-Select attendees and generate the three most balanced team options, or shuffle
-randomly. The balanced search minimizes the difference in average player rating.
-It is exact for pools of 10 to 32 attendees; players outside a selected lineup
-become substitutes. The [algorithm notes](docs/team-balance.md) explain the search
-bound and its checks against an independent exhaustive solver.
-
-Ratings can be set manually or collected through shareable voting links. Friends
-vote without accounts, with one editable vote per browser. Closing a poll stores
-its final average and deletes individual votes. Season-managed games update ratings every ten results and at year end.
-
-Player management, closing polls and saving or deleting games require a management
-password. Browsing, voting and making teams do not require a login.
-
-## Run the website locally
-
-Use **JDK 17**. The Gradle wrapper downloads the build tool. No Discord token,
-PHP installation or Node build is needed for the Java website.
-
-```bash
-git clone git@github.com:gc292/five-a-side.git
-cd five-a-side
-export FOOTBALL_GUILD_ID=local
-export FOOTBALL_ADMIN_PASSWORD='choose-a-private-password'
-./gradlew runWeb
+```sh
+(umask 077; set -C; printf 'DB_PASSWORD=%s\nFOOTBALL_ADMIN_PASSWORD=%s\n' \
+  "$(openssl rand -hex 24)" "$(openssl rand -hex 16)" > .env)
+docker compose up --build --wait
 ```
 
-Open **http://127.0.0.1:8080**. For a local-only installation, `local` selects a
-separate database namespace. Startup seeds the default player
-catalogue and saves ratings and results in SQLite by default.
+Open [localhost:8080](http://127.0.0.1:8080). Set WEB_PORT in .env to change
+the port. Use the management password from .env for edits and results.
+Rebuild after source changes. `docker compose down` keeps the database volume.
 
-On Windows PowerShell:
+A fresh database starts with the sample roster. Historical season management
+requires the verified 2026 records. Use an isolated restore to rehearse it.
+The old SQLite exporter and Java website are archived at `pre-php-only`.
 
-```powershell
-$env:FOOTBALL_GUILD_ID = 'local'
-$env:FOOTBALL_ADMIN_PASSWORD = 'choose-a-private-password'
-.\gradlew.bat runWeb
-```
+## Maintenance
 
-The app reads process environment variables when run directly. The `.env` file is
-for Docker Compose. See [website setup](docs/website.md) for database paths, Docker,
-LAN access and management settings.
+- [Deploy to Sigma](docs/sigma.md) and [manage seasons or roll back](docs/seasons.md)
+- [Run tests](docs/testing.md)
+- [Team balance](docs/team-balance.md) and [voting](docs/voting.md)
 
-## Deployments
-
-| Setup | Runtime | Storage | Guide |
-| --- | --- | --- | --- |
-| Local website or home server | Java HTTP API | SQLite or MariaDB | [Website](docs/website.md) |
-| Técnico Sigma | PHP 8.2+ | MariaDB | [Hosting and migration](docs/sigma.md) |
-
-The frontend is plain HTML, CSS and JavaScript. Both backends serve the same UI
-and implement the voting and team-generation flows. Use separate databases. The Java server refuses
-a MariaDB database with active season management.
-
-## Tests
-
-```bash
-./gradlew test installDist
-python3 -m unittest discover -s tools -p 'test_*.py'
-php sigma/tests/ratings_test.php
-php sigma/tests/cookie_test.php
-php sigma/tests/teams_test.php
-```
-
-The Java suite covers persistence, voting, player management, match results,
-and HTTP endpoints. Both team generators are compared
-with exhaustive results on small pools and analytical cases at 25 and 32 players.
-
-GitHub Actions also starts isolated MariaDB databases for Java and PHP integration
-checks, tests the packaged PHP API over HTTP, builds the Docker image and checks
-SQLite persistence across container recreation. Tests use temporary data and do
-not need a Discord token. See [testing](docs/testing.md) for the full setup.
-
-## Repository
-
-| Path | Contents |
-| --- | --- |
-| `src/main/java/` | HTTP API, persistence and team generation |
-| `src/main/resources/web/` | Shared frontend |
-| `src/test/java/` | Java unit and integration tests |
-| `sigma/` | PHP backend, installer and regression checks |
-| `tools/` | Deployment packaging and SQLite export |
-| `docs/` | Hosting, voting, season and algorithm guides |
-
-## Limits and data
-
-Balance uses player ratings only; it does not account for positions, chemistry or
-fair bench rotation. More than 32 attendees is rejected by balanced generation.
-Use HTTPS for public hosting and keep database credentials and the management
-password outside Git. Existing Docker volume names and the `/futebol/` Sigma path
-are retained for compatibility with deployed installations.
-
-Originally published as `futebol-bot`. Contributor history is preserved in
-[Git](https://github.com/gc292/five-a-side/graphs/contributors).
+Serve only `public/`. Keep configuration, exports, database backups and
+`private/` outside the document root.

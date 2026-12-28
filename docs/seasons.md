@@ -1,8 +1,7 @@
 # Sigma seasons
 
 The PHP API is the only writer on the season-managed MariaDB installation.
-Keep the existing guild ID and private config. The Java website remains an
-independent local application. Stop any previously deployed bot.
+Keep the existing guild ID and private config.
 
 The 2027 season was opened early on 28 December 2026 after the last game.
 The opening version remains dated January 1 for season accounting. New games
@@ -42,19 +41,19 @@ Follow the backup's RESTORE.txt and check every original table before proceeding
 Set FOOTBALL_CONFIG to that test config. In the repository run
 
 ```sh
-php sigma/private/install.php
-php sigma/private/migrate.php --preview "$BACKUP/football-export.json"
-ISOLATED_RESTORE=yes php sigma/tests/restored_test.php "$BACKUP/football-export.json"
-php sigma/private/migrate.php --apply "$BACKUP/football-export.json"
-php sigma/private/migrate.php --apply "$BACKUP/football-export.json"
+php private/install.php
+php private/migrate.php --preview "$BACKUP/football-export.json"
+ISOLATED_RESTORE=yes php tests/restored_test.php "$BACKUP/football-export.json"
+php private/migrate.php --apply "$BACKUP/football-export.json"
+php private/migrate.php --apply "$BACKUP/football-export.json"
 ```
 
 The restored test needs a fresh pre-transition copy. It rolls back inserted
 fixtures, although MariaDB may advance auto-increment counters. Never run on
 production. For browser tests only, advance the isolated copy with
-`php -r 'require "sigma/private/bootstrap.php"; transaction(fn()=>rollover(2027));'`.
+`php -r 'require "private/bootstrap.php"; transaction(fn()=>rollover(2027));'`.
 Build the Sigma package, serve its web folder locally with the isolated config,
-and run `node sigma/tests/seasons_browser.cjs http://127.0.0.1:8082/futebol/`
+and run `node tests/seasons_browser.cjs http://127.0.0.1:8082/futebol/`
 with playwright-core available and CHROMIUM set to the browser binary.
 Screenshots are written to the working directory. Keep them outside Git.
 

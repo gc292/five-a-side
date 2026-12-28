@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """HTTP acceptance test. Run ONLY against an isolated, freshly seeded test deployment.
-python sigma/tests/http_smoke.py http://127.0.0.1:8082/futebol/ ADMIN_PASSWORD
+python tests/http_smoke.py http://127.0.0.1:8082/futebol/ ADMIN_PASSWORD
 """
 import http.cookiejar, json, sys, urllib.request, urllib.error, uuid
 base,password=sys.argv[1:]; base=base.rstrip('/')+'/'
@@ -36,9 +36,21 @@ request(other,'/api/players')
 players=request(admin,'/api/players')['players'];ids=[p['id'] for p in players[:12]]
 request(admin,'/api/teams',{'playerIds':ids[:9]},400)
 t=request(admin,'/api/teams',{'playerIds':ids});assert len(t['teamA'])==len(t['teamB'])==5 and len(t['substitutes'])==2
+# Validation must leave both the match list and the saved lineup intact.
+invalid_game={'teamA':[p['id'] for p in t['teamA']],'teamB':[p['id'] for p in t['teamB']],
+              'goalsA':1,'goalsB':0,'playedAt':'2026-10-11T12:00:00Z'}
+for change in [{'goalsA':-1},{'goalsB':1.5},{'playedAt':'2999-01-01T00:00:00Z'},
+               {'teamB':invalid_game['teamA']},{'teamA':invalid_game['teamA'][:-1]+['999999999']}]:
+    request(admin,'/api/results/review',invalid_game|change,400)
+assert not request(other,'/api/history')['matches']
+saved=next(d for d in request(other,'/api/divisions')['divisions'] if d['id']==t['id'])
+for side in ('teamA','teamB'):
+    assert saved[side]==t[side]
 review=request(admin,'/api/results/review',{'divisionId':t['id'],'goalsA':'3','goalsB':'1','playedAt':'2026-10-11T12:00:00.000Z'})
 def ratings():
     return {p['id']:p['rating'] for p in request(other,'/api/players')['players']}
+assert not request(other,'/api/history')['matches']
+request(admin,'/api/results/confirm',{'draftId':review['draftId'],'revision':review['revision']+1},400)
 before_game=ratings()
 match=request(admin,'/api/results/confirm',{'draftId':review['draftId'],'revision':review['revision']})
 assert ratings()==before_game

@@ -1,8 +1,6 @@
 'use strict';
 function footballUrl(path) {
-  const backend = document.querySelector('meta[name="football-api"]');
-  if (!backend) return path;
-  const url = new URL(backend.content, document.baseURI);
+  const url = new URL('api.php', document.baseURI);
   const [route, query] = path.split('?', 2);
   url.searchParams.set('route', route);
   for (const [key, value] of new URLSearchParams(query || '')) url.searchParams.set(key, value);
@@ -199,7 +197,7 @@ function updateAddMode() {
   $('new-score').required = !voting;
   $('new-vote-note').hidden = !voting;
   $('forms-setup-note').hidden = adminConfigured && (!voting || votingConfigured);
-  $('forms-setup-note').textContent = !adminConfigured ? 'Set FOOTBALL_ADMIN_PASSWORD on the server to enable player management.' : 'Voting is ready.';
+  $('forms-setup-note').textContent = !adminConfigured ? 'Set the management password on the server to enable player management.' : 'Voting is ready.';
   $('add-submit').disabled = addingPlayer || !adminConfigured || (voting && !votingConfigured);
   $('add-submit').textContent = addingPlayer ? 'Adding player…' : voting ? 'Start voting' : 'Add player';
   $('new-rating-mode').disabled = addingPlayer;
@@ -392,7 +390,7 @@ $('game-form').onsubmit = async e => {
 function renderPolls() {
   const polls = players.filter(p => p.ratingPoll).map(p => p.ratingPoll);
   $('rating-sync-note').textContent = 'Share a voting link. Friends open the link and enter a score. They can update their vote until you finish voting.';
-  $('rating-polls').innerHTML = polls.length ? polls.map(p => `<article class="rating-poll"><div><strong>${escapeHtml(p.name)}</strong><p>${p.count} ${p.count === 1 ? 'vote' : 'votes'} · ${p.average == null ? 'Awaiting votes' : 'Average '+p.average.toFixed(1)} · ${p.status === 'CLOSED' ? 'Final rating' : p.native ? 'Voting open' : 'Older Google poll — last saved score'}</p></div><div class="poll-actions">${p.native ? `<button class="button secondary" data-poll-share="${p.id}">Voting link</button>` : ''}${p.status !== 'CLOSED' ? `<button class="button secondary" data-poll-action="close" data-poll-id="${p.id}" ${!adminConfigured || p.count === 0 ? 'disabled' : ''}>${p.native ? 'Finish voting' : 'Use saved average'}</button>` : ''}</div></article>`).join('') : '<p class="roster-note">No rating votes yet.</p>';
+  $('rating-polls').innerHTML = polls.length ? polls.map(p => `<article class="rating-poll"><div><strong>${escapeHtml(p.name)}</strong><p>${p.count} ${p.count === 1 ? 'vote' : 'votes'} · ${p.average == null ? 'Awaiting votes' : 'Average '+p.average.toFixed(1)} · ${p.status === 'CLOSED' ? 'Final rating' : p.native ? 'Voting open' : 'Archived poll — last saved score'}</p></div><div class="poll-actions">${p.native ? `<button class="button secondary" data-poll-share="${p.id}">Voting link</button>` : ''}${p.status !== 'CLOSED' ? `<button class="button secondary" data-poll-action="close" data-poll-id="${p.id}" ${!adminConfigured || p.count === 0 ? 'disabled' : ''}>${p.native ? 'Finish voting' : 'Use saved average'}</button>` : ''}</div></article>`).join('') : '<p class="roster-note">No rating votes yet.</p>';
 }
 function showRatingForm(poll) {
   $('rating-dialog-title').textContent = `Rate ${poll.name}`;
@@ -417,7 +415,7 @@ $('rating-polls').addEventListener('click', async e => {
   $('finish-vote-form').dataset.poll = button.dataset.pollId;
   const native = players.find(p => p.ratingPoll?.id === button.dataset.pollId)?.ratingPoll.native;
   $('finish-vote-form').dataset.native = String(native);
-  $('finish-vote-note').textContent = native ? 'The final average and vote count will be kept. Individual votes will be deleted and voting cannot reopen.' : 'Keep the last average already saved in this database. New Google responses will not be imported. The old Google Form must be deleted from Drive manually.';
+  $('finish-vote-note').textContent = native ? 'The final average and vote count will be kept. Individual votes will be deleted and voting cannot reopen.' : 'Keep the last average already saved in this database. New responses will not be imported.';
   $('finish-vote-password').value = ''; $('finish-vote-error').textContent = '';
   $('finish-vote-dialog').showModal();
 });

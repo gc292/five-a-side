@@ -1,63 +1,20 @@
-.gradle
 .env
 .env.*
-!.env.web.example
-data/
-*.db
-*.db-wal
-*.db-shm
-build/
-!gradle/wrapper/gradle-wrapper.jar
-!**/src/main/**/build/
-!**/src/test/**/build/
-.kotlin
-
-### IntelliJ IDEA ###
-.idea/modules.xml
-.idea/jarRepositories.xml
-.idea/compiler.xml
-.idea/libraries/
-*.iws
-*.iml
-*.ipr
-out/
-!**/src/main/**/out/
-!**/src/test/**/out/
-
-### Eclipse ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-bin/
-!**/src/main/**/bin/
-!**/src/test/**/bin/
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-
-### VS Code ###
-.vscode/
-
-### Mac OS ###
-.DS_Store
-
-# Sigma credentials, exports and generated deployment bundles
+private/config.php
 sigma/private/config.php
 sigma-deploy/
 football-export*.json
-
-# Local editor settings and Python caches
-.idea/
-__pycache__/
-*.pyc
 football-backup-*/
 production.sql
 *.sql.gz
+*.db
+*.db-wal
+*.db-shm
+data/
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+.DS_Store
+.gradle/
+build/

@@ -1,8 +1,6 @@
 'use strict';
 function footballUrl(path) {
-  const backend = document.querySelector('meta[name="football-api"]');
-  if (!backend) return path;
-  const url = new URL(backend.content, document.baseURI);
+  const url = new URL('api.php', document.baseURI);
   const [route, query] = path.split('?', 2);
   url.searchParams.set('route', route);
   for (const [key, value] of new URLSearchParams(query || '')) url.searchParams.set(key, value);
