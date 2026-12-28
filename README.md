@@ -9,7 +9,7 @@ A web app for organizing recurring five-a-side football games. Pick who's playin
 
 **[Open the live website ↗](https://web.tecnico.ulisboa.pt/ist1102715/futebol/)** · [Run locally](#run-locally) · [Team balancing](#team-balancing) · [Player ratings](#player-ratings)
 
-[![Live matchday screen showing 12 selected players, their ratings and two substitute places](docs/images/matchday.png)](https://web.tecnico.ulisboa.pt/ist1102715/futebol/)
+[![Matchday screen with a fictional roster showing 12 selected players, their ratings and two substitute places](docs/images/matchday.png)](https://web.tecnico.ulisboa.pt/ist1102715/futebol/)
 
 ## Matchday
 
@@ -17,8 +17,8 @@ With 12 people available for 10 places, choosing who starts is part of balancing
 
 | View | What you can do |
 | --- | --- |
-| **Make teams** | Select attendees, compare team averages and substitutes, or shuffle randomly. |
-| **Players** | Set an initial rating, collect [votes by link](docs/voting.md), and compare current ratings with the previous season. |
+| **Matchday** | Select attendees and compare three automatic previews, including changes to the starting teams and bench. |
+| **Players** | Set an initial rating, collect [votes by link](docs/voting.md), and compare rating histories, recent form and shared results. All Time is the default view. |
 | **Games** | Log a saved lineup or enter teams manually. Review the score before confirming, then revisit the ratings each team played with. |
 
 ## Architecture
@@ -49,7 +49,7 @@ The [PHP modules](private/) run in a single request, with no background worker. 
 
 ### From lineup to result
 
-Each generated option gets its own ID and a snapshot of the ratings used. If a team is generated on Friday and the result arrives on Sunday, the game still shows Friday's ratings.
+Attendance changes trigger previews without writing lineups to the database. When the organizer selects **Log result**, the server recomputes the options and checks the chosen players and ratings before saving the lineup. Its ID and rating snapshot remain available for later result entry.
 
 ```mermaid
 sequenceDiagram
@@ -59,8 +59,11 @@ sequenceDiagram
     participant DB as MariaDB
     UI->>API: Send attendee IDs
     API->>DB: Load active ratings
-    API->>DB: Save ranked lineups and snapshots
-    API-->>UI: Return three options
+    API-->>UI: Return three previews
+    UI->>API: Choose a lineup to log
+    API->>API: Recompute and verify the selection
+    API->>DB: Save chosen lineup and rating snapshot
+    API-->>UI: Return lineup ID
     UI->>API: Submit lineup ID, date and score
     API->>DB: Store draft
     API-->>UI: Return draft for review

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+ <title>Five-a-side — Leather</title>
+ <circle cx="128" cy="128" r="124" fill="#aa351c"/>
+ <g fill="#fff6df">
+  <g id="panel">
+   <path d="M83 25.44A112 112 0 0 1 199 41.38C158 41 136 71 126 108C95 94 75 65 83 25.44Z"/>
+   <path d="M57 41.38A112 112 0 0 1 71 31.59C67 71 86 103 122 122L113 134C75 114 54 81 57 41.38Z"/>
+  </g>
+  <use href="#panel" transform="rotate(120 128 128)"/>
+  <use href="#panel" transform="rotate(240 128 128)"/>
+ </g>
+</svg>

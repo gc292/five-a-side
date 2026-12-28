@@ -15,7 +15,7 @@ class SigmaBuildTest(unittest.TestCase):
             paths = ['tools/build_sigma.py','private/schema.sql',
                      'public/api.php','docs/sigma.md','docs/seasons.md','private/ratings.php','private/migrate.php']
             paths += ['public/'+name for name in
-                      ['index.html','vote.html','app.js','vote.js','style.css']]
+                      ['index.html','vote.html','profiles.js','matchday.css','fonts/newsreader.woff2','favicon.png','favicon-16.png','favicon-32.png','app.js','vote.js','style.css']]
             for rel in paths:
                 dest = fixture/rel
                 dest.parent.mkdir(parents=True,exist_ok=True)
@@ -27,6 +27,11 @@ class SigmaBuildTest(unittest.TestCase):
                 return [(dest/'web/futebol'/name).read_text(encoding='utf-8')
                         for name in ['index.html','vote.html']]
             pages = build()
+            for icon in ['favicon.png','favicon-16.png','favicon-32.png']:
+                content = (fixture/'public'/icon).read_bytes()
+                self.assertEqual((dest/'web/futebol'/icon).read_bytes(),content)
+                for page in pages:
+                    self.assertIn(f'href="{icon}?v={hashlib.sha256(content).hexdigest()[:16]}"',page)
             for name in ['ratings.php', 'migrate.php']:
                 self.assertTrue((dest/'football-private'/name).is_file())
             for name,page in zip(['app.js','vote.js'],pages):

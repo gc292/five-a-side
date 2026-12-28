@@ -37,6 +37,26 @@ function allPlayerStats(bool $filter=false): array {
   $parts=explode(' ',$p['streak']);$p['streak']=(($parts[1]??'')===$type?((int)$parts[0]+1):1).' '.$type;unset($p);
  }
  foreach($stats as &$p)if($p['games'])$p['winRate']=100*$p['wins']/$p['games'];unset($p);
+ // Form always covers the last six appearances, even in an empty season.
+ if($filter && isset($_GET['insights'])){
+  $form=$appearances=[];
+  foreach(rows("SELECT player_id,result,appearances FROM (
+    SELECT d.player_id,COUNT(*) OVER (PARTITION BY d.player_id) AS appearances,
+      ROW_NUMBER() OVER (PARTITION BY d.player_id ORDER BY m.played_at DESC,m.id DESC) AS position_no,
+      CASE WHEN m.goals_a=m.goals_b THEN 'D'
+           WHEN (m.goals_a>m.goals_b)=(d.team='A') THEN 'W' ELSE 'L' END AS result
+    FROM matches m JOIN division_players d ON d.guild_id=m.guild_id AND d.division_id=m.division_id
+    WHERE m.guild_id=?
+  ) recent WHERE position_no<=6 ORDER BY position_no",[gid()]) as $r){
+   $appearances[$r['player_id']]=(int)$r['appearances'];
+   $form[$r['player_id']][]=$r['result'];
+  }
+  foreach($stats as $id=>&$p){
+   $p['recentForm']=$form[$id]??[];
+   $p['allTimeGames']=$appearances[$id]??0;
+  }
+  unset($p);
+ }
  foreach(polls() as $poll){$id=$poll['playerId'];if(isset($stats[$id])){$stats[$id]['ratingPoll']=$poll;$stats[$id]['ratingReady']=$poll['count']>0||$poll['status']==='CLOSED';}}
  return array_values($filter?historicalStats($stats):$stats);
 }
@@ -106,7 +126,7 @@ function confirm(array $b): array {
 function dispatch(string $route,string $method,array $b): array {
  if($route==='/api/voting')return vote($method,$b);
  switch($method.' '.$route){
- case 'GET /api/players':$s=row('SELECT * FROM guild_settings WHERE guild_id=?',[gid()]);if(!$s)fail('Run the private database installer first.',503);return period()[2]+['players'=>allPlayerStats(true),'minimumGames'=>(int)$s['minimum_win_rate_games'],'teamSize'=>(int)$s['manual_team_size'],'votingConfigured'=>true,'adminConfigured'=>true];
+ case 'GET /api/players':$s=row('SELECT * FROM guild_settings WHERE guild_id=?',[gid()]);if(!$s)fail('Run the private database installer first.',503);return (isset($_GET['insights'])?profileData():[])+period()[2]+['players'=>allPlayerStats(true),'minimumGames'=>(int)$s['minimum_win_rate_games'],'teamSize'=>(int)$s['manual_team_size'],'votingConfigured'=>true,'adminConfigured'=>true];
  case 'POST /api/players':http_response_code(201);return addPlayer($b,false);
  case 'POST /api/players/vote':http_response_code(201);return addPlayer($b,true);
  case 'POST /api/players/rating':
@@ -118,6 +138,26 @@ function dispatch(string $route,string $method,array $b): array {
  case 'POST /api/players/remove':$id=identifier($b['id']??null);if(!in_array($id,array_column(activePlayers(),'id'),true))fail('Player not found.',404);sql('INSERT INTO removed_players VALUES(?,?,?)',[gid(),$id,now()]);return ['ok'=>true];
  case 'GET /api/rating-polls':return ['polls'=>polls()];
  case 'POST /api/rating-polls/close':$id=(string)($b['id']??'');$poll=array_values(array_filter(polls(),fn($p)=>$p['id']===$id))[0]??null;if(!$poll)fail('Voting not found.',404);if($poll['count']<1)fail('Wait for at least one vote.');sql("UPDATE rating_polls SET status='CLOSED',updated_at=? WHERE id=?",[now(),$id]);sql('DELETE FROM rating_votes WHERE poll_id=?',[$id]);$poll['status']='CLOSED';return $poll;
+ case 'POST /api/teams/preview':
+ case 'POST /api/teams/save':
+  $pool=selectPlayers($b['playerIds']??null);
+  $options=[];
+  foreach(rankedTeamOptions($pool) as [$a,$bb,$subs]){
+   $options[]=['teamA'=>$a,'teamB'=>$bb,'substitutes'=>array_column($subs,'name')];
+  }
+  if($route==='/api/teams/preview')return ['options'=>$options];
+  // Recompute under the application lock. Never persist client-provided ratings.
+  $index=$b['index']??null;
+  if(!is_int($index)||!isset($options[$index]))fail('Choose a team option.');
+  $option=$options[$index];
+  foreach(['teamA','teamB'] as $side){
+   foreach($option[$side] as $i=>$player){
+    $shown=$b[$side][$i]??null;
+    if(($shown['id']??null)!==$player['id']||!is_numeric($shown['rating']??null)||(float)$shown['rating']!==$player['rating'])
+     fail('Teams changed. Refresh and check your lineup.',409);
+   }
+  }
+  return ['id'=>saveDivision($option['teamA'],$option['teamB'])];
  case 'POST /api/teams':$players=selectPlayers($b['playerIds']??null);if(!($b['random']??false)&&($b['alternatives']??false)){
   $options=[];foreach(rankedTeamOptions($players) as [$a,$bb,$subs]){$id=saveDivision($a,$bb);$options[]=['id'=>$id,'teamA'=>$a,'teamB'=>$bb,'sumA'=>array_sum(array_column($a,'rating')),'sumB'=>array_sum(array_column($bb,'rating')),'substitutes'=>array_column($subs,'name'),'random'=>false];}
   http_response_code(201);return ['options'=>$options,'exact'=>true];
@@ -132,7 +172,33 @@ function dispatch(string $route,string $method,array $b): array {
   sql('DELETE FROM matches WHERE guild_id=? AND id=? AND version=?',[gid(),$id,$version]);
   sql("UPDATE drafts SET status='CANCELLED',revision=revision+1 WHERE guild_id=? AND confirmed_match_id=? AND action='CREATE' AND status='CONFIRMED'",[gid(),$id]);
   return ['ok'=>true];
- case 'GET /api/history':$page=filter_var($_GET['page']??0,FILTER_VALIDATE_INT);if($page===false||$page<0||$page>100000)fail('Invalid page.');$offset=$page*12;[$where,$args]=period();$matches=rows("SELECT m.* FROM matches m WHERE m.guild_id=? $where ORDER BY m.played_at DESC,m.id DESC LIMIT 13 OFFSET $offset",[gid(),...$args]);$more=count($matches)>12;$out=[];foreach(array_slice($matches,0,12) as $r){$d=division((string)$r['division_id']);$out[]=['ratings'=>matchRatings((string)$r['division_id']),'id'=>(string)$r['id'],'version'=>(int)$r['version'],'playedAt'=>$r['played_at'],'goalsA'=>(int)$r['goals_a'],'goalsB'=>(int)$r['goals_b'],'teamA'=>array_column($d['teamA'],'name'),'teamB'=>array_column($d['teamB'],'name')];}return ['matches'=>$out,'hasMore'=>$more];
+ case 'GET /api/history':$page=filter_var($_GET['page']??0,FILTER_VALIDATE_INT);if($page===false||$page<0||$page>100000)fail('Invalid page.');$offset=$page*12;[$where,$args]=period();$matches=rows("SELECT m.* FROM matches m WHERE m.guild_id=? $where ORDER BY m.played_at DESC,m.id DESC LIMIT 13 OFFSET $offset",[gid(),...$args]);$more=count($matches)>12;$out=[];foreach(array_slice($matches,0,12) as $r){$d=division((string)$r['division_id']);$out[]=['ratings'=>matchRatings((string)$r['division_id']),'id'=>(string)$r['id'],'version'=>(int)$r['version'],'playedAt'=>$r['played_at'],'goalsA'=>(int)$r['goals_a'],'goalsB'=>(int)$r['goals_b'],'idsA'=>array_column($d['teamA'],'id'),'idsB'=>array_column($d['teamB'],'id'),'teamA'=>array_column($d['teamA'],'name'),'teamB'=>array_column($d['teamB'],'name')];}return ['matches'=>$out,'hasMore'=>$more];
  default:fail('Endpoint not found.',404);
  }
+}
+// Public profile data excludes the audit, votes and superseded cycles.
+function profileData(): array {
+    [$where,$args]=period();
+    $games=[];
+    foreach (rows("SELECT m.id,m.played_at,m.goals_a,m.goals_b,d.team,d.player_id,p.name
+        FROM matches m JOIN division_players d ON d.guild_id=m.guild_id AND d.division_id=m.division_id
+        JOIN players p ON p.guild_id=d.guild_id AND p.id=d.player_id
+        WHERE m.guild_id=? $where ORDER BY m.played_at DESC,m.id DESC,d.position",[gid(),...$args]) as $r) {
+        $key=$r['id'];
+        $games[$key]??=['id'=>(string)$key,'date'=>$r['played_at'],'x'=>(int)$r['goals_a'],'y'=>(int)$r['goals_b'],'a'=>[],'b'=>[]];
+        $games[$key][strtolower($r['team'])][]=(string)$r['player_id'];
+        $names[$r['player_id']]=$r['name'];
+    }
+    $versions=[];
+    if ($state=seasonState()) {
+        $active=$state['closed'];
+        foreach ($state['edits'] as $edits) foreach ($edits as $edit) $active[]=$edit['version'];
+        foreach (rows('SELECT kind,version_id,effective_at,algorithm,adjustments FROM rating_cycles WHERE guild_id=? ORDER BY effective_at,version_id',[gid()]) as $row) {
+            if (!in_array($row['kind'],['legacy','voting'],true) && !in_array($row['version_id'],$active,true)) continue;
+            $values=json_decode($row['adjustments'],true,512,JSON_THROW_ON_ERROR);
+            if ($row['algorithm']) $values=array_map(fn($a)=>$a['after'],$values);
+            $versions[]=['kind'=>$row['kind'],'date'=>$row['effective_at'],'ratings'=>(object)$values];
+        }
+    }
+    return ['games'=>array_values($games),'versions'=>$versions,'names'=>(object)($names??[])];
 }
