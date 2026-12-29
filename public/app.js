@@ -31,89 +31,162 @@ function renderRoster() {
   const focusedPlayer = document.activeElement?.dataset?.player;
   const list = sortedTeam(players);
   $('roster-count').textContent = players.length;
-  $('player-grid').innerHTML = list.length ? list.map(p => `<button class="player-card ${selected.has(p.id) ? 'selected' : ''}" data-player="${p.id}" ${p.ratingReady === false ? 'disabled' : ''} aria-pressed="${selected.has(p.id)}" aria-label="${escapeHtml(p.name)}, rating ${p.rating}, ${selected.has(p.id) ? 'playing' : 'not selected'}"><span class="selection-check" aria-hidden="true">✓</span><span class="avatar" aria-hidden="true">${escapeHtml(p.name.slice(0,2).toUpperCase())}</span><span class="player-name">${escapeHtml(p.name)}</span><span class="player-meta"><span class="rating">${p.ratingReady === false ? 'Awaiting votes' : p.rating.toFixed(1)+' <span>RATING</span>'}</span><span>${p.allTimeGames} ${p.allTimeGames === 1 ? 'game' : 'games'}</span></span>${showForm?recentForm(p):""}</button>`).join('') : '<p class="empty">No players found.</p>';
+  $('player-grid').innerHTML =
+    list
+      .map((p) => {
+        const playing = selected.has(p.id);
+        const pending = p.ratingReady === false;
+        const name = escapeHtml(p.name);
+        const rating = pending ? 'Awaiting votes' : p.rating.toFixed(1) + ' <span>RATING</span>';
+        return `<button class="player-card ${playing ? 'selected' : ''}" data-player="${p.id}"
+        ${pending ? 'disabled' : ''} aria-pressed="${playing}"
+        aria-label="${name}, rating ${p.rating}, ${playing ? 'playing' : 'not selected'}">
+      <span class="selection-check" aria-hidden="true">✓</span>
+      <span class="avatar" aria-hidden="true">${escapeHtml(p.name.slice(0, 2).toUpperCase())}</span>
+      <span class="player-name">${name}</span>
+      <span class="player-meta">
+        <span class="rating">${rating}</span>
+        <span>${p.allTimeGames} ${p.allTimeGames === 1 ? 'game' : 'games'}</span>
+      </span>
+      ${showForm ? recentForm(p) : ''}
+    </button>`;
+      })
+      .join('') || '<p class="empty">No players found.</p>';
   renderSelection();
-  if (focusedPlayer) $('player-grid').querySelector(`[data-player="${focusedPlayer}"]`)?.focus({preventScroll:true});
+  if (focusedPlayer)
+    $('player-grid').querySelector(`[data-player="${focusedPlayer}"]`)?.focus({ preventScroll: true });
 }
-let previewTimer, previewRevision=0;
-function renderSelection(force=false) {
-  const count=selected.size;
-  $('selection-hint').textContent=count<10?`${10-count} needed`:`5 v 5 · ${count-10} subs`;
-  const signature=JSON.stringify(players.filter(p=>selected.has(p.id)).map(p=>[p.id,p.rating,p.name]));
-  if(!force && generatedIds===signature)return;
-  generatedIds=signature;
+let previewTimer,
+  previewRevision = 0;
+function renderSelection(force = false) {
+  const count = selected.size;
+  $('selection-hint').textContent = count < 10 ? `${10 - count} needed` : `5 v 5 · ${count - 10} subs`;
+  const signature = JSON.stringify(
+    players.filter((p) => selected.has(p.id)).map((p) => [p.id, p.rating, p.name]),
+  );
+  if (!force && generatedIds === signature) return;
+  generatedIds = signature;
   clearTimeout(previewTimer);
-  const revision=++previewRevision;
-  division=null;
-  comparisonOptions=[];
-  $('results').hidden=true;
-  $('retry-teams').hidden=true;
-  $('team-status').textContent=count<10?'Select ten players to see teams.':count>32?'Choose up to 32 players.':'Balancing teams…';
-  if(count<10||count>32)return;
-  const playerIds=[...selected];
-  previewTimer=setTimeout(async()=>{
+  const revision = ++previewRevision;
+  division = null;
+  comparisonOptions = [];
+  $('results').hidden = true;
+  $('retry-teams').hidden = true;
+  $('team-status').textContent =
+    count < 10
+      ? 'Select ten players to see teams.'
+      : count > 32
+        ? 'Choose up to 32 players.'
+        : 'Balancing teams…';
+  if (count < 10 || count > 32) return;
+  const playerIds = [...selected];
+  previewTimer = setTimeout(async () => {
     try {
-      const data=await api('/api/teams/preview',{playerIds});
-      if(revision!==previewRevision)return;
-      comparisonOptions=data.options.map((o,index)=>({...o,index,playerIds,label:'Option '+(index+1)}));
-      division=comparisonOptions[0];
+      const data = await api('/api/teams/preview', { playerIds });
+      if (revision !== previewRevision) return;
+      comparisonOptions = data.options.map((o, index) => ({
+        ...o,
+        index,
+        playerIds,
+        label: 'Option ' + (index + 1),
+      }));
+      division = comparisonOptions[0];
       renderTeams();
-    } catch(e) {
-      if(revision!==previewRevision)return;
-      $('team-status').textContent=e.message;
-      $('retry-teams').hidden=false;
+    } catch (e) {
+      if (revision !== previewRevision) return;
+      $('team-status').textContent = e.message;
+      $('retry-teams').hidden = false;
     }
-  },150);
+  }, 150);
 }
-$('retry-teams').onclick=()=>renderSelection(true);
-function togglePlayer(id) { if (busy || players.find(p => p.id === id)?.ratingReady === false) return; selected.has(id) ? selected.delete(id) : selected.add(id); remember(); renderRoster(); }
-function sortedTeam(team) { return [...team].sort((a,b) => b.rating-a.rating || a.name.localeCompare(b.name)); }
-function averageRating(team) { return team.length ? team.reduce((sum,p) => sum+p.rating,0)/team.length : 0; }
-function averageDifference(option) { return Math.abs(averageRating(option.teamA)-averageRating(option.teamB)); }
+$('retry-teams').onclick = () => renderSelection(true);
+function togglePlayer(id) {
+  if (busy || players.find((p) => p.id === id)?.ratingReady === false) return;
+  selected.has(id) ? selected.delete(id) : selected.add(id);
+  remember();
+  renderRoster();
+}
+function sortedTeam(team) {
+  return [...team].sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+}
+function averageRating(team) {
+  return team.length ? team.reduce((sum, p) => sum + p.rating, 0) / team.length : 0;
+}
+function averageDifference(option) {
+  return Math.abs(averageRating(option.teamA) - averageRating(option.teamB));
+}
 function renderTeams() {
-  $('team-status').textContent='';
-  $('retry-teams').hidden=true;
-  $('results').hidden=false;
-  const option=division, base=comparisonOptions[0];
-  $('division-label').textContent=option.id?'Saved teams #'+option.id:'';
-  $('log-generated').disabled=!!option.logged;
-  $('options').innerHTML=comparisonOptions.map(o=>`<button data-option="${o.index}" aria-pressed="${o===option}">${o.label}</button>`).join('');
-  const move=(id,side)=>{
-    if(!base||base===option)return '';
-    const from=base.teamA.some(p=>p.id===id)?'A':base.teamB.some(p=>p.id===id)?'B':'bench';
-    return from===side?'':`<small>from ${from}</small>`;
+  $('team-status').textContent = '';
+  $('retry-teams').hidden = true;
+  $('results').hidden = false;
+  const option = division,
+    base = comparisonOptions[0];
+  $('division-label').textContent = option.id ? 'Saved teams #' + option.id : '';
+  $('log-generated').disabled = !!option.logged;
+  $('options').innerHTML = comparisonOptions
+    .map((o) => `<button data-option="${o.index}" aria-pressed="${o === option}">${o.label}</button>`)
+    .join('');
+  const move = (id, side) => {
+    if (!base || base === option) return '';
+    const from = base.teamA.some((p) => p.id === id)
+      ? 'A'
+      : base.teamB.some((p) => p.id === id)
+        ? 'B'
+        : 'bench';
+    return from === side ? '' : `<small>from ${from}</small>`;
   };
-  const team=side=>`<section class="lineup"><div class="team-heading"><h3>Team ${side}</h3><div class="mean">${averageRating(option['team'+side]).toFixed(3)}</div></div>
-   ${sortedTeam(option['team'+side]).map(p=>`<a href="#player-${p.id}"><span>${escapeHtml(p.name)}${move(p.id,side)}</span><b>${ratingText(p.rating)}</b></a>`).join('')}</section>`;
-  $('team-cards').innerHTML=`<div class="split">${team('A')}<span class="gap">Gap ${averageDifference(option).toFixed(3)}</span>${team('B')}</div>
-  <div class="subs">Substitutes · ${option.substitutes.map(escapeHtml).join(' · ')||'None'}</div>
-  ${base&&base!==option?'<p class="roster-note">Moves relative to '+escapeHtml(base.label)+'</p>':''}`;
+  const team = (
+    side,
+  ) => `<section class="lineup"><div class="team-heading"><h3>Team ${side}</h3><div class="mean">${averageRating(option['team' + side]).toFixed(3)}</div></div>
+   ${sortedTeam(option['team' + side])
+     .map(
+       (p) =>
+         `<a href="#player-${p.id}"><span>${escapeHtml(p.name)}${move(p.id, side)}</span><b>${ratingText(p.rating)}</b></a>`,
+     )
+     .join('')}</section>`;
+  $('team-cards').innerHTML =
+    `<div class="split">${team('A')}<span class="gap">Gap ${averageDifference(option).toFixed(3)}</span>${team('B')}</div>
+  <div class="subs">Substitutes · ${option.substitutes.map(escapeHtml).join(' · ') || 'None'}</div>
+  ${base && base !== option ? '<p class="roster-note">Moves relative to ' + escapeHtml(base.label) + '</p>' : ''}`;
 }
-$('options').onclick=e=>{
- const id=e.target.closest('button')?.dataset.option;
- const next=comparisonOptions[id];
- if(!next||busy)return;
- division=next;renderTeams();
- $('options').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+$('options').onclick = (e) => {
+  const id = e.target.closest('button')?.dataset.option;
+  const next = comparisonOptions[id];
+  if (!next || busy) return;
+  division = next;
+  renderTeams();
+  $('options').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
 };
-async function logOption(){
-  if(!division||busy)return;
-  const option=division;
-  busy=true;
-  $('log-generated').disabled=true;
+async function logOption() {
+  if (!division || busy) return;
+  const option = division;
+  busy = true;
+  $('log-generated').disabled = true;
   try {
-    if(!option.id){
-      const {playerIds,index,teamA,teamB}=option;
-      const snapshot=team=>team.map(({id,rating})=>({id,rating}));
-      const saved=await api('/api/teams/save',{playerIds,index,teamA:snapshot(teamA),teamB:snapshot(teamB)});
-      option.id=saved.id;
+    if (!option.id) {
+      const { playerIds, index, teamA, teamB } = option;
+      const snapshot = (team) => team.map(({ id, rating }) => ({ id, rating }));
+      const saved = await api('/api/teams/save', {
+        playerIds,
+        index,
+        teamA: snapshot(teamA),
+        teamB: snapshot(teamB),
+      });
+      option.id = saved.id;
     }
-    if(division===option&&view==='matchday')await openGame(option.id);
-    else toast('Saved teams #'+option.id);
-  }catch(e){toast(e.message);if(e.status===409)await refresh()}
-  finally{busy=false;if(division)renderTeams()}
+    if (division === option && view === 'matchday') await openGame(option.id);
+    else toast('Saved teams #' + option.id);
+  } catch (e) {
+    toast(e.message);
+    if (e.status === 409) await refresh();
+  } finally {
+    busy = false;
+    if (division) renderTeams();
+  }
 }
-let catalogue = [], currentSeason, remaining;
+let catalogue = [],
+  currentSeason,
+  remaining;
 function periodQuery() {
   const year = $('season').value;
   return year ? 'season='+year+(year==='2026' && $('generation').value ? '&generation='+$('generation').value : '') : '';
