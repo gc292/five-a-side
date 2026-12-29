@@ -100,10 +100,14 @@ function rosterRatings(): array {
 
 function initializeHistory(string $file): array {
     if ($state=seasonState()) return $state;
+    $export=json_decode(file_get_contents($file),true,512,JSON_THROW_ON_ERROR);
+    return importSeason($export['tables']['players']);
+}
+
+function importSeason(array $players): array {
     $legacy=[];
     $current=rosterRatings();
-    $export=json_decode(file_get_contents($file),true,512,JSON_THROW_ON_ERROR);
-    foreach ($export['tables']['players'] as $p) {
+    foreach ($players as $p) {
         if ((string)$p['guild_id']===gid() && isset($current[$p['id']])) $legacy[$p['id']]=score($p['rating']);
     }
     $voted=array_map('floatval',array_column(rows('SELECT player_id,rating FROM player_rating_baselines WHERE guild_id=?',[gid()]),'rating','player_id'));
