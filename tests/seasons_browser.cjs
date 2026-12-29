@@ -1,4 +1,5 @@
-// Run with playwright-core against the isolated 2027 preview only.
+// Run on a fresh local stack (--fresh) or the isolated season demo.
+const fresh = process.argv.includes('--fresh');
 const {chromium} = require('playwright-core');
 const assert = require('node:assert/strict');
 const url = process.argv[2];
@@ -14,6 +15,23 @@ assert.equal(new URL(url).hostname,'127.0.0.1');
       await page.goto(url);
       await page.waitForSelector('.player-card');
       assert.equal(await page.locator('#sort,#search,#generate,#remake,#save-option').count(),0);
+      if (fresh) {
+        const cards = page.locator('.player-card');
+        for (let i = 0; i < 12; i++) await cards.nth(i).click();
+        await page.waitForSelector('[data-option]');
+        await page.reload();
+        await page.waitForSelector('[data-option]');
+        assert.equal(await page.locator('.player-card.selected').count(), 12);
+        assert.equal(await page.locator('[data-option]').count(), 3);
+        for (const view of ['matchday', 'players', 'history']) {
+          await page.click('[data-view=' + view + ']');
+          await page.waitForSelector('#view-' + view);
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        }
+        assert.deepEqual(errors, []);
+        console.log('PASS fresh roster', width);
+        continue;
+      }
       await page.click('#form-toggle');
       const form = await page.locator('.player-card .ticks').first().textContent();
       assert.match(form,/[WDL]/);
